@@ -60,8 +60,13 @@ export default class DeparturesScreen {
 		if (which === "down") this.cursor = Math.min(this.board.rows.length - 1, this.cursor + 1);
 		else if (which === "up") this.cursor = Math.max(0, this.cursor - 1);
 		else return;
-		if (this.cursor < this.scroll) this.scroll = this.cursor;
-		if (this.cursor >= this.scroll + this.visibleRows) this.scroll = this.cursor - this.visibleRows + 1;
+		// scroll ahead: keep one row of preview beyond the cursor until the
+		// list can scroll no further
+		const rows = this.visibleRows;
+		let s = this.scroll;
+		s = Math.max(s, this.cursor + 2 - rows);
+		s = Math.min(s, this.cursor - 1);
+		this.scroll = Math.max(0, Math.min(s, this.board.rows.length - rows));
 		this.draw();
 	}
 

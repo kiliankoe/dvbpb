@@ -40,8 +40,13 @@ export default class StopsScreen {
 		if (which === "down") this.cursor = Math.min(this.stops.length - 1, this.cursor + 1);
 		else if (which === "up") this.cursor = Math.max(0, this.cursor - 1);
 		else return;
-		if (this.cursor < this.top) this.top = this.cursor;
-		if (this.cursor >= this.top + listRows()) this.top = this.cursor - listRows() + 1;
+		// scroll ahead: keep one row of preview beyond the cursor until the
+		// list can scroll no further
+		const rows = listRows();
+		let s = this.top;
+		s = Math.max(s, this.cursor + 2 - rows);
+		s = Math.min(s, this.cursor - 1);
+		this.top = Math.max(0, Math.min(s, this.stops.length - rows));
 		this.draw();
 	}
 
