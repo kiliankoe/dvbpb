@@ -16,7 +16,7 @@ if [ "$deco" != "off" ] && [ -z "$deco" ]; then
   for a in "$@"; do
     if [ "$prev" = "-machine" ]; then
       case "$a" in
-        pebble-emery) deco="pt2-sb" ;;
+        pebble-emery) deco="pt2-br" ;;
         pebble-gabbro) deco="pr2-bk20" ;;
         pebble-flint) deco="p2d-bk" ;;
       esac
