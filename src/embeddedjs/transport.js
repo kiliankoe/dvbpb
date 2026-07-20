@@ -20,6 +20,25 @@ const RS = "\x1e";
 const US = "\x1f";
 const TS = "\x1d";
 
+export function parseRow(raw) {
+	const f = raw.split(US);
+	return {
+		line: f[0],
+		direction: f[1],
+		mot: parseInt(f[2], 10),
+		times: f[3] ? f[3].split(TS).map((t) => {
+			const [when, flags, delay] = t.split(":");
+			const bits = parseInt(flags, 10);
+			return {
+				when: parseInt(when, 10),
+				delayed: !!(bits & FLAG.DELAYED),
+				cancelled: !!(bits & FLAG.CANCELLED),
+				delay: parseInt(delay || "0", 10),
+			};
+		}) : [],
+	};
+}
+
 export default class Transport {
 	constructor(handlers) {
 		this.handlers = handlers;
@@ -75,29 +94,14 @@ export default class Transport {
 		const type = map.get("MSG_TYPE");
 		if (type === MSG.BOARD) {
 			const packed = map.get("ROWS");
-			const rows = packed ? String(packed).split(RS).map((raw) => {
-				const f = raw.split(US);
-				return {
-					line: f[0],
-					direction: f[1],
-					mot: parseInt(f[2], 10),
-					times: f[3] ? f[3].split(TS).map((t) => {
-						const [when, flags, delay] = t.split(":");
-						const bits = parseInt(flags, 10);
-						return {
-							when: parseInt(when, 10),
-							delayed: !!(bits & FLAG.DELAYED),
-							cancelled: !!(bits & FLAG.CANCELLED),
-							delay: parseInt(delay || "0", 10),
-						};
-					}) : [],
-				};
-			}) : [];
+			// rows stay packed as strings (chunk memory); parseRow builds the
+			// object form transiently for the few rows actually drawn — a
+			// fully parsed board of tiny objects nearly exhausts the slot heap
 			this.handlers.onBoard?.({
 				stopId: map.get("STOP_ID"),
 				stop: map.get("STOP_NAME"),
 				total: map.get("TOTAL"),
-				rows,
+				rows: packed ? String(packed).split(RS) : [],
 				received: Date.now(),
 			});
 		} else if (type === MSG.STOPS) {

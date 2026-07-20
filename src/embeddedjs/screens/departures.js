@@ -1,4 +1,5 @@
 import { layout, rowInset, etaMinutes, ageText, drawHeader, drawCentered, fitText } from "chrome";
+import { parseRow } from "transport";
 
 // Two text lines per grouped row: a colored band with line number and
 // direction, the departure minutes below it.
@@ -47,7 +48,8 @@ export default class DeparturesScreen {
 	}
 
 	get selectedRow() {
-		return this.board ? this.board.rows[this.cursor] : null;
+		const raw = this.board && this.board.rows[this.cursor];
+		return raw ? parseRow(raw) : null;
 	}
 
 	setError(reason) {
@@ -144,7 +146,7 @@ export default class DeparturesScreen {
 				const inset = rowInset(y, ROW_H);
 				if (inset < 0) break;
 				const row = this.board.rows[i];
-				if (row) this.drawRow(row, y, inset, i === this.cursor);
+				if (row) this.drawRow(parseRow(row), y, inset, i === this.cursor);
 				y += ROW_H;
 			}
 			if (layout.round && this.board.received) {
