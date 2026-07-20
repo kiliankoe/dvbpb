@@ -1,9 +1,10 @@
-import { layout, rowInset, listRows, nowSeconds, drawHeader, drawCentered } from "chrome";
+import { layout, rowInset, listRows, nowSeconds, clockText, CLOCK_AFTER_MINUTES, drawHeader, drawCentered } from "chrome";
 import { POS } from "transport";
 
 function etaText(when) {
 	const mins = Math.floor((when - nowSeconds()) / 60);
 	if (mins <= 0) return "jetzt";
+	if (mins > CLOCK_AFTER_MINUTES) return clockText(when);
 	return mins + "'";
 }
 

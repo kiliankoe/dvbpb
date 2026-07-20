@@ -1,4 +1,4 @@
-import { layout, rowInset, listRows, etaMinutes, ageText, drawHeader, drawCentered } from "chrome";
+import { layout, rowInset, listRows, etaMinutes, clockText, CLOCK_AFTER_MINUTES, ageText, drawHeader, drawCentered } from "chrome";
 
 export default class DeparturesScreen {
 	constructor(paint) {
@@ -61,7 +61,9 @@ export default class DeparturesScreen {
 		if (selected) r.fillRectangle(p.c.fg, 0, y, layout.width, layout.rowHeight);
 
 		const badgeColor = row.cancelled ? p.c.muted : p.motColors[row.mot] || p.motColors[0];
-		r.fillRectangle(badgeColor, inset, y + 2, layout.badgeWidth, layout.rowHeight - 4);
+		// badge bleeds to the screen edge; the number stays centered in the
+		// part that's inside the inset (and, on round, inside the circle)
+		r.fillRectangle(badgeColor, 0, y + 2, inset + layout.badgeWidth, layout.rowHeight - 4);
 		const lineW = r.getTextWidth(row.line, p.fontBold);
 		r.drawText(row.line, p.fontBold, p.c.badgeText,
 			inset + Math.max(2, (layout.badgeWidth - lineW) >> 1), y + 2);
@@ -74,8 +76,13 @@ export default class DeparturesScreen {
 			eta = "X";
 			etaColor = p.c.cancelled;
 		} else {
-			eta = etaMinutes(row.when) + "'";
-			if (row.delay > 0) eta += "+" + row.delay;
+			const mins = etaMinutes(row.when);
+			if (mins > CLOCK_AFTER_MINUTES) {
+				eta = clockText(row.when);
+			} else {
+				eta = mins + "'";
+				if (row.delay > 0) eta += "+" + row.delay;
+			}
 			etaColor = row.delay > 0 ? p.c.delay : rowFg;
 		}
 		const etaW = r.getTextWidth(eta, p.fontBold);

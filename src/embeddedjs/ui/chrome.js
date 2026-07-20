@@ -31,6 +31,17 @@ export function etaMinutes(when) {
 	return Math.max(0, Math.floor((when - nowSeconds()) / 60));
 }
 
+// Departures far enough out read better as wall-clock time than "35'".
+export const CLOCK_AFTER_MINUTES = 30;
+
+export function clockText(when) {
+	const d = new Date(when * 1000);
+	let h = d.getHours();
+	const m = d.getMinutes();
+	if (watch.hour12) h = h % 12 || 12;
+	return h + ":" + (m < 10 ? "0" : "") + m;
+}
+
 export function ageText(received) {
 	const secs = Math.floor((Date.now() - received) / 1000);
 	if (secs < 5) return "now";
