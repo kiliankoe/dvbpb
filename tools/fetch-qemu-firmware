@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Replace the Pebble SDK's emulator firmware with a current PebbleOS CI
+# build. The stock SDK 4.17 images predate the 2026-07-03 fix for
+# moddable_createMachine's heap sizing, capping the JS machine at ~32 KB
+# regardless of what mdbl.c requests. Requires the GitHub CLI (gh).
+#
+# Originals are kept as *.orig next to the replaced files.
+set -euo pipefail
+
+sdkroot="$HOME/Library/Application Support/Pebble SDK"
+version=$(basename "$(readlink "$sdkroot/SDKs/current")")
+sdkcore="$sdkroot/SDKs/$version/sdk-core/pebble"
+
+run=$(gh api "repos/coredevices/PebbleOS/actions/workflows/build-qemu-sdkshell.yml/runs?per_page=1&status=success&branch=main" \
+  --jq '.workflow_runs[0].id')
+echo "Using PebbleOS CI run $run"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+for p in emery gabbro flint; do
+  gh run download "$run" -R coredevices/PebbleOS -n "firmware-qemu_${p}-qemu" -D "$tmp/$p" 2>/dev/null || {
+    echo "$p: no artifact, skipped"
+    continue
+  }
+  qemudir="$sdkcore/$p/qemu"
+  [ -d "$qemudir" ] || { echo "$p: not in SDK, skipped"; continue; }
+
+  for f in qemu_micro_flash.bin qemu_spi_flash.bin.bz2; do
+    [ -e "$qemudir/$f.orig" ] || cp "$qemudir/$f" "$qemudir/$f.orig"
+  done
+  cp "$tmp/$p/qemu_micro_flash.bin" "$qemudir/qemu_micro_flash.bin"
+  bzip2 -c "$tmp/$p/qemu_spi_flash.bin" > "$qemudir/qemu_spi_flash.bin.bz2"
+  # refresh the working flash copy so the new firmware boots cleanly
+  cp "$tmp/$p/qemu_spi_flash.bin" "$sdkroot/$version/$p/qemu_spi_flash.bin" 2>/dev/null || true
+  echo "$p: firmware updated"
+done
+
+echo "Done. Restart emulators (pkill -f qemu-pebble; pkill -f pypkjs) to pick it up."
