@@ -1,4 +1,18 @@
-import { layout, rowInset, listRows, etaMinutes, clockText, CLOCK_AFTER_MINUTES, ageText, drawHeader, drawCentered } from "chrome";
+import { layout, rowInset, etaMinutes, ageText, drawHeader, drawCentered, fitText } from "chrome";
+
+// Two text lines per grouped row: a colored band with line number and
+// direction, the departure minutes below it.
+const ROW_H = 48;
+
+// beyond an hour, coarse hours read better than absurd minute counts (and
+// a "+n" delay label stops mattering at that range)
+function timeText(t) {
+	const mins = etaMinutes(t.when);
+	if (mins > 60) return Math.floor(mins / 60) + "h";
+	let s = mins + "'";
+	if (t.delay > 0) s += "+" + t.delay;
+	return s;
+}
 
 export default class DeparturesScreen {
 	constructor(paint) {
@@ -19,11 +33,15 @@ export default class DeparturesScreen {
 		this.pendingTitle = title || null;
 	}
 
+	get visibleRows() {
+		return Math.floor((layout.height - layout.headerHeight - 2) / ROW_H);
+	}
+
 	setBoard(board) {
 		this.board = board;
 		this.error = null;
 		if (this.cursor >= board.rows.length) this.cursor = 0;
-		const max = Math.max(0, board.rows.length - listRows());
+		const max = Math.max(0, board.rows.length - this.visibleRows);
 		if (this.scroll > max) this.scroll = max;
 		this.draw();
 	}
@@ -43,7 +61,7 @@ export default class DeparturesScreen {
 		else if (which === "up") this.cursor = Math.max(0, this.cursor - 1);
 		else return;
 		if (this.cursor < this.scroll) this.scroll = this.cursor;
-		if (this.cursor >= this.scroll + listRows()) this.scroll = this.cursor - listRows() + 1;
+		if (this.cursor >= this.scroll + this.visibleRows) this.scroll = this.cursor - this.visibleRows + 1;
 		this.draw();
 	}
 
@@ -54,41 +72,49 @@ export default class DeparturesScreen {
 	drawRow(row, y, inset, selected) {
 		const p = this.p;
 		const r = p.render;
-		const right = layout.width - inset;
-		const rowBg = selected ? p.c.fg : p.c.bg;
-		const rowFg = selected ? p.c.bg : p.c.fg;
+		const bg = row.times.every((t) => t.cancelled) && row.times.length
+			? p.c.muted
+			: p.motColors[row.mot] || p.motColors[0];
 
-		if (selected) r.fillRectangle(p.c.fg, 0, y, layout.width, layout.rowHeight);
-
-		const badgeColor = row.cancelled ? p.c.muted : p.motColors[row.mot] || p.motColors[0];
-		// badge bleeds to the screen edge; the number stays centered in the
-		// part that's inside the inset (and, on round, inside the circle)
-		r.fillRectangle(badgeColor, 0, y + 2, inset + layout.badgeWidth, layout.rowHeight - 4);
+		// top line: full-width band with line number and direction; the
+		// cursor inverts it to white-on-black
+		const bandH = 22;
+		const bandBg = selected ? p.c.fg : bg;
+		const bandFg = selected ? p.c.bg : p.c.badgeText;
+		r.fillRectangle(bandBg, 0, y, layout.width, bandH);
+		r.drawText(row.line, p.fontBold, bandFg, inset + 2, y + 1);
 		const lineW = r.getTextWidth(row.line, p.fontBold);
-		r.drawText(row.line, p.fontBold, p.c.badgeText,
-			inset + Math.max(2, (layout.badgeWidth - lineW) >> 1), y + 2);
+		const dir = fitText(r, row.direction, p.font, layout.width - 2 * inset - lineW - 12);
+		r.drawText(dir, p.font, bandFg, inset + lineW + 10, y + 1);
 
-		r.drawText(row.direction, selected ? p.fontBold : p.font,
-			row.cancelled ? p.c.cancelled : rowFg, inset + layout.badgeWidth + 6, y + 2);
-
-		let eta, etaColor;
-		if (row.cancelled) {
-			eta = "X";
-			etaColor = p.c.cancelled;
-		} else {
-			const mins = etaMinutes(row.when);
-			if (mins > CLOCK_AFTER_MINUTES) {
-				eta = clockText(row.when);
-			} else {
-				eta = mins + "'";
-				if (row.delay > 0) eta += "+" + row.delay;
-			}
-			etaColor = row.delay > 0 ? p.c.delay : rowFg;
+		// second line: departure times on the dark background — the next one
+		// large and white, the later ones smaller and muted; drop from the
+		// end if they run out of width
+		const segs = row.times.map((t, i) => ({
+			text: timeText(t),
+			font: i === 0 ? p.fontBig : p.fontBold,
+			color: t.cancelled ? p.c.cancelled
+				: t.delayed ? p.c.delay
+				: i === 0 ? p.c.fg : p.c.muted,
+		}));
+		const widths = segs.map((s) => r.getTextWidth(s.text + ",", s.font));
+		const maxTimes = layout.width - 2 * inset - 4;
+		let count = segs.length;
+		const total = (n) => {
+			let w = 0;
+			for (let i = 0; i < n; i++) w += widths[i] + 4;
+			return w;
+		};
+		while (count > 1 && total(count) > maxTimes) count--;
+		let x = inset + 2;
+		const ty = y + bandH;
+		for (let i = 0; i < count; i++) {
+			const last = i === count - 1;
+			const s = segs[i];
+			// smaller entries sit lower so the baselines roughly align
+			r.drawText(s.text + (last ? "" : ","), s.font, s.color, x, i === 0 ? ty : ty + 5);
+			x += widths[i] + 4;
 		}
-		const etaW = r.getTextWidth(eta, p.fontBold);
-		// direction may run under the eta; blank its background first
-		r.fillRectangle(rowBg, right - etaW - 6, y, etaW + 6, layout.rowHeight);
-		r.drawText(eta, p.fontBold, etaColor, right - etaW, y + 2);
 	}
 
 	draw() {
@@ -110,11 +136,11 @@ export default class DeparturesScreen {
 		} else {
 			let y = top;
 			for (let i = this.scroll; i < this.board.rows.length; i++) {
-				const inset = rowInset(y);
+				const inset = rowInset(y, ROW_H);
 				if (inset < 0) break;
 				const row = this.board.rows[i];
 				if (row) this.drawRow(row, y, inset, i === this.cursor);
-				y += layout.rowHeight;
+				y += ROW_H;
 			}
 			if (layout.round && this.board.received) {
 				// age indicator in the bottom arc, where rows no longer fit

@@ -13,7 +13,7 @@ test('motCode maps known modes and falls back to 0', () => {
   assert.equal(protocol.motCode(undefined), 0);
 });
 
-test('boardMessage packs the board into one message', () => {
+test('boardMessage packs grouped rows into one message', () => {
   const board = dm.parse(fixture);
   const msg = protocol.boardMessage(board, '33000028', 5);
 
@@ -27,12 +27,31 @@ test('boardMessage packs the board into one message', () => {
   const first = rows[0].split(protocol.US);
   assert.equal(first[0], '333');
   assert.equal(first[1], 'Ammonstraße');
+  assert.equal(first[2], '9'); // PlusBus
   // absolute departure time in epoch seconds — the watch does the countdown,
-  // so it stays correct between refreshes (and fits an int32)
-  assert.equal(first[2], '1784540820');
-  assert.equal(first[3], '1'); // delay
-  assert.equal(first[4], '9'); // PlusBus
-  assert.equal(first[5], '0'); // flags
+  // so it stays correct between refreshes (and fits an int32); the 1-minute
+  // delay sets the DELAYED bit
+  // when:flags:delay — the 1-minute delay sets the DELAYED bit and rides along
+  assert.deepEqual(first[3].split(protocol.TS), ['1784540820:' + protocol.FLAG.DELAYED + ':1']);
+});
+
+test('groupDepartures merges same line and direction, capping the times', () => {
+  const dep = (line, direction, when) => ({
+    line, direction, when, mot: 'Tram', delayMinutes: 0, cancelled: false,
+  });
+  const groups = protocol.groupDepartures([
+    dep('3', 'Coschütz', 1000),
+    dep('3', 'Wilder Mann', 2000),
+    dep('3', 'Coschütz', 3000),
+    dep('3', 'Coschütz', 4000),
+    dep('3', 'Coschütz', 5000),
+    dep('3', 'Coschütz', 6000), // fifth Coschütz — dropped by the cap
+  ], 4);
+
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].direction, 'Coschütz');
+  assert.deepEqual(groups[0].departures.map((d) => d.when), [1000, 3000, 4000, 5000]);
+  assert.equal(groups[1].direction, 'Wilder Mann');
 });
 
 test('boardMessage truncates long directions', () => {
@@ -45,19 +64,19 @@ test('boardMessage truncates long directions', () => {
   assert.ok(bus365[1].startsWith('Rechenberg'));
 });
 
-test('boardMessage sets the cancelled flag', () => {
+test('boardMessage sets the cancelled flag on the time entry', () => {
   const board = {
     stop: 'X',
     place: 'Dresden',
     departures: [{
       id: '1', line: '62', direction: 'Löbtau', mot: 'CityBus',
-      scheduled: 1000, realtime: null, when: 1000,
+      scheduled: 60000, realtime: null, when: 60000,
       delayMinutes: 0, cancelled: true, occupancy: null,
     }],
   };
   const msg = protocol.boardMessage(board, 'X1', 5);
-  const flags = parseInt(msg.ROWS.split(protocol.US)[5], 10);
-  assert.equal(flags & protocol.FLAG.CANCELLED, protocol.FLAG.CANCELLED);
+  const times = msg.ROWS.split(protocol.US)[3];
+  assert.equal(times, '60:' + protocol.FLAG.CANCELLED);
 });
 
 test('stopsMessage packs stops into one message', () => {
@@ -73,10 +92,12 @@ test('stopsMessage packs stops into one message', () => {
   assert.deepEqual(rows[0].split(protocol.US), ['33000742', 'Helmholtzstraße', '25']);
 });
 
-test('a packed 10-row board stays well under the 2 KB watch inbox', () => {
+test('a packed 10-group board stays well under the 2 KB watch inbox', () => {
   const board = dm.parse(fixture);
-  const msg = protocol.boardMessage(board, '33000028', 10);
-  assert.ok(msg.ROWS.length < 600, `ROWS is ${msg.ROWS.length} bytes`);
+  // worst case: every group carries 4 times
+  board.departures = board.departures.concat(board.departures, board.departures, board.departures);
+  const msg = protocol.boardMessage(board, '33000028', 15);
+  assert.ok(msg.ROWS.length < 1200, `ROWS is ${msg.ROWS.length} bytes`);
 });
 
 test('errorMessage carries a short reason', () => {

@@ -63,7 +63,8 @@ function saveLastStop(stop) {
 }
 
 function sendDepartures(stopid) {
-  http.postJson(dm.request(stopid, { limit: 10 }), function (err, json) {
+  // over-fetch: grouping by line+direction collapses many raw departures
+  http.postJson(dm.request(stopid, { limit: 60 }), function (err, json) {
     if (err) return sendError(err);
     var board;
     try {
@@ -71,8 +72,14 @@ function sendDepartures(stopid) {
     } catch (e) {
       return sendError(e);
     }
-    lastBoard = { stopid: String(stopid), departures: board.departures.slice(0, 10) };
-    send([protocol.boardMessage(board, stopid, 10)]);
+    // trip requests reference groups by index; remember each group's next
+    // departure as its representative
+    lastBoard = {
+      stopid: String(stopid),
+      firsts: protocol.groupDepartures(board.departures, 1).slice(0, 15)
+        .map(function (g) { return g.departures[0]; }),
+    };
+    send([protocol.boardMessage(board, stopid, 15)]);
 
     var previous = loadLastStop();
     var known = knownStops[stopid];
@@ -137,7 +144,7 @@ function smartEntry() {
 }
 
 function sendTrip(seq) {
-  var d = lastBoard && lastBoard.departures[seq];
+  var d = lastBoard && lastBoard.firsts[seq];
   if (!d) return sendError(new Error('Fahrt unbekannt'));
   // reconstruct the .NET time token; the API only cares about the millis
   var time = '/Date(' + d.when + '-0000)/';

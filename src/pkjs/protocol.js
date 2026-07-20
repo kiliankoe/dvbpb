@@ -3,9 +3,11 @@
 // keeps only one pending inbound message, so back-to-back messages overwrite
 // each other before the watch JS reads them. Buffers are 8 KB, plenty.
 
-// ASCII record/unit separators — they can't appear in stop or line names.
+// ASCII record/unit/group separators — they can't appear in stop or line
+// names. TS separates the departure times within one grouped row.
 var RS = '\x1e';
 var US = '\x1f';
+var TS = '\x1d';
 
 var MSG = {
   BOARD: 1,
@@ -30,10 +32,11 @@ var POS = {
 
 var FLAG = {
   CANCELLED: 1,
+  DELAYED: 2,
 };
 
 // Matches the row width the departure board can display.
-var MAX_DIRECTION_LENGTH = 18;
+var MAX_DIRECTION_LENGTH = 24;
 
 var MOT_CODES = {
   Tram: 1,
@@ -56,18 +59,45 @@ function truncate(s, max) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
 
+// Departures that share line and direction collapse into one board row with
+// a list of upcoming times.
+function groupDepartures(departures, maxTimes) {
+  var groups = [];
+  var byKey = {};
+  departures.forEach(function (d) {
+    var key = d.line + '\x00' + d.direction;
+    var g = byKey[key];
+    if (!g) {
+      g = { line: d.line, direction: d.direction, mot: d.mot, departures: [] };
+      byKey[key] = g;
+      groups.push(g);
+    }
+    if (g.departures.length < maxTimes) g.departures.push(d);
+  });
+  // soonest option first: the feed is ordered by scheduled time, but the
+  // shown times are realtime, so delayed vehicles would otherwise sort ahead
+  // of punctual ones
+  groups.sort(function (a, b) { return a.departures[0].when - b.departures[0].when; });
+  return groups;
+}
+
 function boardMessage(board, stopid, limit) {
-  var rows = board.departures.slice(0, limit).map(function (d) {
-    var flags = 0;
-    if (d.cancelled) flags |= FLAG.CANCELLED;
+  var rows = groupDepartures(board.departures, 4).slice(0, limit).map(function (g) {
+    var times = g.departures.map(function (d) {
+      var flags = 0;
+      if (d.cancelled) flags |= FLAG.CANCELLED;
+      if (d.delayMinutes > 0) flags |= FLAG.DELAYED;
+      // epoch seconds so the watch owns the countdown (and it fits an int32);
+      // the delay in minutes rides along for the "+n" label
+      var entry = Math.round(d.when / 1000) + ':' + flags;
+      if (d.delayMinutes > 0) entry += ':' + d.delayMinutes;
+      return entry;
+    });
     return [
-      truncate(d.line, 5),
-      truncate(d.direction, MAX_DIRECTION_LENGTH),
-      // epoch seconds so the watch owns the countdown (and it fits an int32)
-      Math.round(d.when / 1000),
-      d.delayMinutes,
-      motCode(d.mot),
-      flags,
+      truncate(g.line, 5),
+      truncate(g.direction, MAX_DIRECTION_LENGTH),
+      motCode(g.mot),
+      times.join(TS),
     ].join(US);
   });
   return {
@@ -131,7 +161,9 @@ module.exports = {
   POS: POS,
   RS: RS,
   US: US,
+  TS: TS,
   motCode: motCode,
+  groupDepartures: groupDepartures,
   boardMessage: boardMessage,
   stopsMessage: stopsMessage,
   tripMessage: tripMessage,

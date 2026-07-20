@@ -1,5 +1,13 @@
 #include <pebble.h>
 
+// No-op FFI builder: pre-2026-07-03 firmware (the SDK 4.17 emulator) drops
+// the explicit heap sizes above (variable-shadowing bug), but a non-NULL
+// fxBuildFFI makes it split the static arena evenly instead: ~13 KB slot
+// heap (vs 8) at the cost of a small chunk heap (~3 KB vs 8). This app is
+// slot-hungry and chunk-light, so that trade wins. Fixed firmware ignores
+// this split (staticSize is cleared) and honors the explicit sizes.
+static void prv_no_ffi(void *the) {}
+
 int main(void) {
   Window *w = window_create();
   window_stack_push(w, true);
@@ -14,6 +22,7 @@ int main(void) {
     .stack = 6144,
     .slot = 24576,
     .chunk = 24576,
+    .fxBuildFFI = prv_no_ffi,
 #ifdef PBL_DEBUG
     // Built with `pebble build --debug`: enable the xsbug JavaScript debugger.
     .flags = kModdableCreationFlagDebug,

@@ -20,6 +20,7 @@ const MOT_RGB = [
 export default function createPaint(render) {
 	return {
 		render,
+		fontBig: new render.Font("Gothic-Bold", 24),
 		fontBold: new render.Font("Gothic-Bold", 18),
 		font: new render.Font("Gothic-Regular", 18),
 		fontSmall: new render.Font("Gothic-Regular", 14),

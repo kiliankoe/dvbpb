@@ -7,16 +7,18 @@ const KEYS = [
 	"MSG_TYPE", "TOTAL", "ERROR", "STOP_NAME", "ROWS",
 ];
 
-export const MSG = { BOARD: 1, STOPS: 3, TRIP: 5, ERROR: 9 };
-export const CMD = { GET_DEPARTURES: 1, GET_NEARBY: 2, INIT: 3, GET_TRIP: 4 };
-export const FLAG = { CANCELLED: 1 };
-export const POS = { PREVIOUS: 0, CURRENT: 1, UPCOMING: 2 };
+// TRIP (MSG 5, CMD 4, POS codes) is parked with the trip screen — restore
+// its dispatch branch and requestTrip alongside screens/trip.js; see main.js.
+export const MSG = { BOARD: 1, STOPS: 3, ERROR: 9 };
+export const CMD = { GET_DEPARTURES: 1, GET_NEARBY: 2, INIT: 3 };
+export const FLAG = { CANCELLED: 1, DELAYED: 2 };
 
 // Responses arrive as ONE message with rows packed into a delimited string —
 // the Alloy runtime keeps only a single pending inbound message, so multi-
 // message responses would overwrite each other before the JS reads them.
 const RS = "\x1e";
 const US = "\x1f";
+const TS = "\x1d";
 
 export default class Transport {
 	constructor(handlers) {
@@ -69,13 +71,6 @@ export default class Transport {
 		this.send(new Map([["CMD", CMD.INIT]]));
 	}
 
-	requestTrip(seq) {
-		this.send(new Map([
-			["CMD", CMD.GET_TRIP],
-			["SEQ", seq],
-		]));
-	}
-
 	dispatch(map) {
 		const type = map.get("MSG_TYPE");
 		if (type === MSG.BOARD) {
@@ -85,10 +80,17 @@ export default class Transport {
 				return {
 					line: f[0],
 					direction: f[1],
-					when: parseInt(f[2], 10),
-					delay: parseInt(f[3], 10),
-					mot: parseInt(f[4], 10),
-					cancelled: !!(parseInt(f[5], 10) & FLAG.CANCELLED),
+					mot: parseInt(f[2], 10),
+					times: f[3] ? f[3].split(TS).map((t) => {
+						const [when, flags, delay] = t.split(":");
+						const bits = parseInt(flags, 10);
+						return {
+							when: parseInt(when, 10),
+							delayed: !!(bits & FLAG.DELAYED),
+							cancelled: !!(bits & FLAG.CANCELLED),
+							delay: parseInt(delay || "0", 10),
+						};
+					}) : [],
 				};
 			}) : [];
 			this.handlers.onBoard?.({
@@ -105,18 +107,6 @@ export default class Transport {
 				return { id: f[0], name: f[1], distance: parseInt(f[2], 10) };
 			}) : [];
 			this.handlers.onStops?.(rows, map.get("TOTAL"));
-		} else if (type === MSG.TRIP) {
-			const packed = map.get("ROWS");
-			const rows = packed ? String(packed).split(RS).map((raw) => {
-				const f = raw.split(US);
-				return {
-					name: f[0],
-					when: parseInt(f[1], 10),
-					position: parseInt(f[2], 10),
-					cancelled: !!(parseInt(f[3], 10) & FLAG.CANCELLED),
-				};
-			}) : [];
-			this.handlers.onTrip?.(rows);
 		} else if (type === MSG.ERROR) {
 			this.handlers.onError?.(map.get("ERROR"));
 		}

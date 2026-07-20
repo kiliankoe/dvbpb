@@ -86,9 +86,9 @@ export function drawCentered(paint, text, font, color, y) {
 
 // Rows top out where the circle gets too narrow; returns the usable inset or
 // -1 when the row no longer fits.
-export function rowInset(y) {
-	if (y + layout.rowHeight > layout.height) return -1;
-	const inset = layout.inset + circleInset(y, y + layout.rowHeight);
+export function rowInset(y, h = layout.rowHeight) {
+	if (y + h > layout.height) return -1;
+	const inset = layout.inset + circleInset(y, y + h);
 	if (layout.width - 2 * inset < 130) return -1;
 	return inset;
 }
