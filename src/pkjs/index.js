@@ -17,6 +17,12 @@ var knownStops = {};
 // so no trip ids or time tokens have to cross the Bluetooth link.
 var lastBoard = null;
 
+// When there's no usable location and no history, show a central hub rather
+// than an error (also what the emulator lands on, its GeoIP location being
+// outside the VVO area).
+var DEFAULT_STOP = { id: '33000028', name: 'Hauptbahnhof', easting: 4621731, northing: 5657519 };
+knownStops[DEFAULT_STOP.id] = DEFAULT_STOP;
+
 function pump() {
   if (sending || !queue.length) return;
   sending = true;
@@ -126,7 +132,7 @@ function smartEntry() {
     }
     if (gk) return sendNearby(gk);
     if (last) return sendDepartures(last.id);
-    sendError(new Error('Kein Standort'));
+    sendDepartures(DEFAULT_STOP.id);
   });
 }
 
