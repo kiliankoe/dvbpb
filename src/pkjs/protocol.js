@@ -35,8 +35,8 @@ var FLAG = {
   DELAYED: 2,
 };
 
-// Matches the row width the departure board can display.
-var MAX_DIRECTION_LENGTH = 24;
+// Wire-size guard only — the watch fits text to the actual row width.
+var MAX_DIRECTION_LENGTH = 32;
 
 var MOT_CODES = {
   Tram: 1,
