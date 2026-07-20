@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# qemu-pebble wrapper that adds a watch-body decoration to the emulator
+# window (an option pebble-tool doesn't expose). Wired up via
+# PEBBLE_QEMU_PATH in flake.nix.
+#
+# Pick a variant with PEBBLE_DECORATION (pt2-sb, pt2-br, pr2-bk20, pr2-gd14,
+# p2d-bk, p2d-wh — see toolchain/share/qemu/pebble-decorations/), or set
+# PEBBLE_DECORATION=off to disable.
+set -euo pipefail
+
+real="$HOME/Library/Application Support/Pebble SDK/SDKs/current/toolchain/bin/qemu-pebble"
+
+deco="${PEBBLE_DECORATION:-}"
+if [ "$deco" != "off" ] && [ -z "$deco" ]; then
+  prev=""
+  for a in "$@"; do
+    if [ "$prev" = "-machine" ]; then
+      case "$a" in
+        pebble-emery) deco="pt2-sb" ;;
+        pebble-gabbro) deco="pr2-bk20" ;;
+        pebble-flint) deco="p2d-bk" ;;
+      esac
+    fi
+    prev="$a"
+  done
+fi
+
+args=()
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-display" ] && [ -n "$deco" ] && [ "$deco" != "off" ]; then
+    a="$a,decoration=$deco"
+  fi
+  args+=("$a")
+  prev="$a"
+done
+
+exec "$real" "${args[@]}"
