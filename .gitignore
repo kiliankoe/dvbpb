@@ -1,0 +1,7 @@
+.direnv/
+.uv-tools/
+build/
+node_modules/
+.lock-waf_*
+# default output name of `pebble screenshot`
+pebble_screenshot_*.png

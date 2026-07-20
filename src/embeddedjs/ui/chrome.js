@@ -1,0 +1,87 @@
+// Shared layout metrics and drawing helpers. Kept in one module — the default
+// XS machine is tiny and per-screen copies of these were enough to exhaust it.
+
+const round = screen.width === screen.height;
+const radius = screen.width >> 1;
+
+export const layout = {
+	width: screen.width,
+	height: screen.height,
+	round,
+	inset: 4,
+	headerHeight: round ? 44 : 30,
+	rowHeight: 27,
+	badgeWidth: 38,
+};
+
+// Extra horizontal inset so content between yTop..yBottom stays inside the
+// circle (plus a small margin). Zero on rectangular screens.
+export function circleInset(yTop, yBottom) {
+	if (!round) return 0;
+	const d = Math.max(Math.abs(yTop - radius), Math.abs(yBottom - radius));
+	if (d >= radius) return radius;
+	return radius - Math.floor(Math.sqrt(radius * radius - d * d)) + 2;
+}
+
+export function nowSeconds() {
+	return Math.floor(Date.now() / 1000);
+}
+
+export function etaMinutes(when) {
+	return Math.max(0, Math.floor((when - nowSeconds()) / 60));
+}
+
+export function ageText(received) {
+	const secs = Math.floor((Date.now() - received) / 1000);
+	if (secs < 5) return "now";
+	if (secs < 60) return secs + "s";
+	return Math.floor(secs / 60) + "m";
+}
+
+// Trim text with an ellipsis until it fits maxWidth.
+export function fitText(render, text, font, maxWidth) {
+	if (render.getTextWidth(text, font) <= maxWidth) return text;
+	let t = text;
+	while (t.length > 1 && render.getTextWidth(t + "…", font) > maxWidth) {
+		t = t.slice(0, -1);
+	}
+	return t + "…";
+}
+
+export function drawHeader(paint, title, right) {
+	const r = paint.render;
+	r.fillRectangle(paint.c.fg, 0, 0, layout.width, layout.headerHeight);
+	if (layout.round) {
+		// the title band sits in the circle's top chord
+		const maxW = layout.width - 2 * circleInset(layout.headerHeight - 24, layout.headerHeight - 2);
+		const t = fitText(r, title, paint.fontBold, maxW);
+		const w = r.getTextWidth(t, paint.fontBold);
+		r.drawText(t, paint.fontBold, paint.c.bg, (layout.width - w) >> 1, layout.headerHeight - 24);
+	} else {
+		const maxW = layout.width - layout.inset * 2 - (right ? 44 : 0);
+		r.drawText(fitText(r, title, paint.fontBold, maxW), paint.fontBold, paint.c.bg, layout.inset, 4);
+		if (right) {
+			const w = r.getTextWidth(right, paint.fontSmall);
+			r.drawText(right, paint.fontSmall, paint.c.bg, layout.width - layout.inset - w, 8);
+		}
+	}
+}
+
+export function drawCentered(paint, text, font, color, y) {
+	const r = paint.render;
+	const w = r.getTextWidth(text, font);
+	r.drawText(text, font, color, (layout.width - w) >> 1, y);
+}
+
+// Rows top out where the circle gets too narrow; returns the usable inset or
+// -1 when the row no longer fits.
+export function rowInset(y) {
+	if (y + layout.rowHeight > layout.height) return -1;
+	const inset = layout.inset + circleInset(y, y + layout.rowHeight);
+	if (layout.width - 2 * inset < 130) return -1;
+	return inset;
+}
+
+export function listRows() {
+	return Math.floor((layout.height - layout.headerHeight - 2) / layout.rowHeight);
+}

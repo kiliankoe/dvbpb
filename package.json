@@ -1,0 +1,39 @@
+{
+  "name": "dvbpb",
+  "author": "Kilian Koeltzsch",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "scripts": {
+    "test": "node --test 'test/*.test.js'"
+  },
+  "dependencies": {},
+  "pebble": {
+    "displayName": "DVB",
+    "uuid": "e3229d80-4dfc-4714-9ee3-37ad5b64cbdc",
+    "projectType": "moddable",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "capabilities": ["location"],
+    "messageKeys": [
+      "CMD",
+      "STOP_ID",
+      "SEQ",
+      "MSG_TYPE",
+      "TOTAL",
+      "ERROR",
+      "STOP_NAME",
+      "ROWS"
+    ],
+    "resources": {
+      "media": []
+    }
+  }
+}
