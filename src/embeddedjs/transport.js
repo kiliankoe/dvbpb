@@ -23,6 +23,9 @@ export const CMD = {
   TOGGLE_FAV: 5,
 };
 export const FLAG = { CANCELLED: 1, DELAYED: 2 };
+// occupancy level in the flag bits above FLAG:
+// 0 unknown, 1 many seats, 2 few seats, 3 standing only
+export const OCC = { SHIFT: 2, MASK: 3 };
 // trip stop positions relative to the requested stop
 export const POS = { PREVIOUS: 0, CURRENT: 1, UPCOMING: 2 };
 
@@ -72,6 +75,7 @@ export function parseRow(raw) {
             when: parseInt(when, 10),
             delayed: !!(bits & FLAG.DELAYED),
             cancelled: !!(bits & FLAG.CANCELLED),
+            occupancy: (bits >> OCC.SHIFT) & OCC.MASK,
           };
         })
       : [],

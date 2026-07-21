@@ -95,6 +95,22 @@ test("boardMessage truncates long directions", () => {
   assert.ok(bus365[1].startsWith("Rechenberg"));
 });
 
+test("boardMessage encodes occupancy in the flag bits above FLAG", () => {
+  const board = dm.parse(fixture);
+  // the only fixture departure with known occupancy: bus 66, ManySeats,
+  // one minute late — both facts share the flags field
+  const msg = protocol.boardMessage(board, "33000028", 8);
+  const bus66 = msg.ROWS.split(protocol.RS)
+    .map((r) => r.split(protocol.US))
+    .find((f) => f[0] === "66" && f[1] === "Nickern");
+  const flags = Number(bus66[3].split(protocol.TS)[0].split(":")[1]);
+  assert.equal(flags >> protocol.OCC.SHIFT, protocol.OCC_CODES.ManySeats);
+  assert.equal(
+    flags & ~(protocol.OCC.MASK << protocol.OCC.SHIFT),
+    protocol.FLAG.DELAYED,
+  );
+});
+
 test("boardMessage sets the cancelled flag on the time entry", () => {
   const board = {
     stop: "X",

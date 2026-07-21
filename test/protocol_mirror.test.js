@@ -50,6 +50,7 @@ test("watch MSG/CMD/FLAG/POS mirror the pkjs protocol", () => {
   assert.deepEqual(extractIntObject(transportSrc, "MSG"), protocol.MSG);
   assert.deepEqual(extractIntObject(transportSrc, "CMD"), protocol.CMD);
   assert.deepEqual(extractIntObject(transportSrc, "FLAG"), protocol.FLAG);
+  assert.deepEqual(extractIntObject(transportSrc, "OCC"), protocol.OCC);
   assert.deepEqual(extractIntObject(transportSrc, "POS"), protocol.POS);
 });
 

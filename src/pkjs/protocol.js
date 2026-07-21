@@ -36,6 +36,11 @@ var FLAG = {
   DELAYED: 2,
 };
 
+// Occupancy rides in the flag bits above FLAG, ordered by how full the
+// vehicle is; 0 means unknown (dm.js already nulls the API's "Unknown").
+var OCC = { SHIFT: 2, MASK: 3 };
+var OCC_CODES = { ManySeats: 1, FewSeats: 2, StandingOnly: 3 };
+
 // Errors cross the wire as codes; the watch owns the (localized) texts —
 // keep in sync with the table in src/embeddedjs/ui/strings.js.
 var ERR = {
@@ -109,6 +114,7 @@ function boardMessage(board, stopid, limit) {
         var flags = 0;
         if (d.cancelled) flags |= FLAG.CANCELLED;
         if (d.delayMinutes > 0) flags |= FLAG.DELAYED;
+        flags |= (OCC_CODES[d.occupancy] || 0) << OCC.SHIFT;
         // epoch seconds so the watch owns the countdown (and it fits an
         // int32); the countdown is already realtime, so the delay only
         // crosses the wire as the DELAYED bit
@@ -244,6 +250,8 @@ module.exports = {
   MAX_DIRECTION_LENGTH: MAX_DIRECTION_LENGTH,
   MOT_CODES: MOT_CODES,
   MSG: MSG,
+  OCC: OCC,
+  OCC_CODES: OCC_CODES,
   markBoarding: markBoarding,
   motCode: motCode,
   POS: POS,
