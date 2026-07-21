@@ -102,12 +102,35 @@ test('stopsMessage packs stops into one message', () => {
   assert.equal(msg.TOTAL, 3);
   const rows = msg.ROWS.split(protocol.RS);
   assert.equal(rows.length, 3);
-  assert.deepEqual(rows[0].split(protocol.US), ['33000742', 'Helmholtzstraße', '25']);
+  assert.deepEqual(rows[0].split(protocol.US), ['33000742', 'Helmholtzstraße', '25', '']);
 });
 
 test('stopsMessage leaves the distance field empty when unknown', () => {
   const msg = protocol.stopsMessage([{ id: '33000013', name: 'Albertplatz' }], 5);
-  assert.deepEqual(msg.ROWS.split(protocol.US), ['33000013', 'Albertplatz', '']);
+  assert.deepEqual(msg.ROWS.split(protocol.US), ['33000013', 'Albertplatz', '', '']);
+});
+
+test('stopsMessage marks favourites', () => {
+  const msg = protocol.stopsMessage([{ id: '1', name: 'Albertplatz', distance: 50, fav: true }], 5);
+  assert.deepEqual(msg.ROWS.split(protocol.US), ['1', 'Albertplatz', '50', '1']);
+});
+
+test('findDeparture matches a wire-truncated ref, picking the nearest time', () => {
+  const dep = (when, direction) => ({
+    line: '3', direction: direction || 'Wilder Mann', when, mot: 'Tram',
+  });
+  const deps = [dep(1000000), dep(2000000), dep(1000000, 'Coschütz')];
+  const ref = ['3', 'Wilder Mann', '1990'].join(protocol.US);
+  assert.equal(protocol.findDeparture(deps, ref), deps[1]);
+  assert.equal(protocol.findDeparture(deps, ['9', 'Kaditz', '1'].join(protocol.US)), null);
+});
+
+test('findDeparture compares the truncated direction the watch saw', () => {
+  const long = 'Rechenberg-Bienenmühle Marktplatz über alles';
+  const deps = [{ line: '365', direction: long, when: 5000000, mot: 'IntercityBus' }];
+  const truncated = long.slice(0, protocol.MAX_DIRECTION_LENGTH - 1) + '…';
+  const ref = ['365', truncated, '5000'].join(protocol.US);
+  assert.equal(protocol.findDeparture(deps, ref), deps[0]);
 });
 
 test('a packed 10-group board stays well under the 2 KB watch inbox', () => {

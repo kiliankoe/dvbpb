@@ -1,5 +1,6 @@
 var http = require('./http');
 var protocol = require('./protocol');
+var favorites = require('./favorites');
 var dm = require('./vvo/dm');
 var pointfinder = require('./vvo/pointfinder');
 var trip = require('./vvo/trip');
@@ -13,9 +14,14 @@ var sending = false;
 // be persisted with coords for the smart-entry distance check.
 var knownStops = {};
 
-// The last board sent to the watch; trip requests reference its rows by index
-// so no trip ids or time tokens have to cross the Bluetooth link.
+// The last board sent to the watch; trip requests reference a departure by
+// line + direction + time, so no trip ids or time tokens have to cross the
+// Bluetooth link.
 var lastBoard = null;
+
+// The last stops response's ingredients, so a favourite toggle can re-send
+// the merged list without a new location fix or network round trip.
+var lastStopsCtx = { nearby: [], gk: null };
 
 // When there's no usable location and no history, show a central hub rather
 // than an error (also what the emulator lands on, its GeoIP location being
@@ -34,9 +40,30 @@ var FALLBACK_STOPS = [
   { id: '33000742', name: 'Helmholtzstraße', easting: 4621087, northing: 5655922 },
 ];
 
+function loadFavorites() {
+  try {
+    return JSON.parse(localStorage.getItem('favorites')) || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveFavorites(favs) {
+  try {
+    localStorage.setItem('favorites', JSON.stringify(favs));
+  } catch (e) {}
+}
+
+function sendStops(nearby, gk) {
+  lastStopsCtx = { nearby: nearby, gk: gk };
+  var merged = favorites.merge(loadFavorites(), nearby, gk);
+  merged.slice(0, 10).forEach(function (s) { knownStops[s.id] = s; });
+  send([protocol.stopsMessage(merged, 10)]);
+}
+
 function sendFallbackStops() {
   FALLBACK_STOPS.forEach(function (s) { knownStops[s.id] = s; });
-  send([protocol.stopsMessage(FALLBACK_STOPS, FALLBACK_STOPS.length)]);
+  sendStops(FALLBACK_STOPS, null);
 }
 
 function pump() {
@@ -88,13 +115,7 @@ function sendDepartures(stopid) {
     } catch (e) {
       return sendError(e);
     }
-    // trip requests reference groups by index; remember each group's next
-    // departure as its representative
-    lastBoard = {
-      stopid: String(stopid),
-      firsts: protocol.groupDepartures(board.departures, 1).slice(0, 15)
-        .map(function (g) { return g.departures[0]; }),
-    };
+    lastBoard = { stopid: String(stopid), departures: board.departures };
     send([protocol.boardMessage(board, stopid, 15)]);
 
     var previous = loadLastStop();
@@ -121,8 +142,7 @@ function sendNearby(gk) {
     } catch (e) {
       return sendError(e);
     }
-    stops.slice(0, 10).forEach(function (s) { knownStops[s.id] = s; });
-    send([protocol.stopsMessage(stops, 10)]);
+    sendStops(stops, gk);
   });
 }
 
@@ -159,11 +179,23 @@ function smartEntry() {
   });
 }
 
-function sendTrip(seq) {
-  var d = lastBoard && lastBoard.firsts[seq];
+function toggleFavorite(stopid) {
+  var stop = knownStops[stopid];
+  if (!stop) return;
+  saveFavorites(favorites.toggle(loadFavorites(), stop));
+  sendStops(lastStopsCtx.nearby, lastStopsCtx.gk);
+}
+
+// Freshest realtime of the followed run at our stop, keyed by its watch-side
+// ref: a (tripid, time) query with a stale time can drift to the line's NEXT
+// run, so refreshes re-query with the time the API itself last reported.
+var tripTimes = {};
+
+function sendTrip(ref) {
+  var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
   if (!d) return sendError(new Error('Fahrt unbekannt'));
-  // reconstruct the .NET time token; the API only cares about the millis
-  var time = '/Date(' + d.when + '-0000)/';
+  // .NET time token reconstructed from millis; the API ignores the offset
+  var time = tripTimes[ref] || '/Date(' + d.when + '-0000)/';
   http.postJson(trip.request(d.id, time, lastBoard.stopid), function (err, json) {
     if (err) return sendError(err);
     var stops;
@@ -172,7 +204,14 @@ function sendTrip(seq) {
     } catch (e) {
       return sendError(e);
     }
-    send([protocol.tripMessage(stops, 20)]);
+    for (var i = 0; i < stops.length; i++) {
+      if (stops[i].position === 'Current' && stops[i].when) {
+        tripTimes = {};
+        tripTimes[ref] = '/Date(' + stops[i].when + '-0000)/';
+        break;
+      }
+    }
+    send([protocol.tripMessage(stops, 40)]);
   });
 }
 
@@ -211,7 +250,10 @@ Pebble.addEventListener('appmessage', function (e) {
       smartEntry();
       break;
     case protocol.CMD.GET_TRIP:
-      sendTrip(p.SEQ);
+      sendTrip(String(p.TRIP_REF));
+      break;
+    case protocol.CMD.TOGGLE_FAV:
+      toggleFavorite(String(p.STOP_ID));
       break;
   }
 });

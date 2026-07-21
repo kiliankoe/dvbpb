@@ -5,10 +5,19 @@ function distText(metres) {
 	return (metres / 1000).toFixed(1) + "km";
 }
 
+// the system fonts have no star glyph, so favourites get a small diamond
+function drawFavMark(r, color, x, cy) {
+	for (let i = 0; i < 7; i++) {
+		const w = 7 - Math.abs(3 - i) * 2;
+		r.fillRectangle(color, x + ((7 - w) >> 1), cy - 3 + i, w, 1);
+	}
+}
+
 export default class StopsScreen {
-	constructor(paint, onSelect) {
+	constructor(paint, onSelect, onToggleFav) {
 		this.p = paint;
 		this.onSelect = onSelect;
+		this.onToggleFav = onToggleFav;
 		this.visible = false;
 		this.stops = null;
 		this.total = null;
@@ -18,10 +27,16 @@ export default class StopsScreen {
 	}
 
 	setStops(stops, total) {
+		// a favourite toggle re-sends the list reordered; keep the cursor on
+		// the stop it was on
+		const prev = this.stops && this.stops[this.cursor];
 		this.stops = stops;
 		this.total = total;
 		this.error = null;
-		if (this.cursor >= stops.length) this.cursor = 0;
+		let idx = prev ? stops.findIndex((s) => s.id === prev.id) : -1;
+		if (idx < 0) idx = Math.min(this.cursor, Math.max(0, stops.length - 1));
+		this.cursor = idx;
+		this.follow();
 		this.draw();
 	}
 
@@ -37,17 +52,26 @@ export default class StopsScreen {
 			if (stop) this.onSelect(stop);
 			return;
 		}
+		if (which === "select-long") {
+			const stop = this.stops[this.cursor];
+			if (stop) this.onToggleFav?.(stop);
+			return;
+		}
 		if (which === "down") this.cursor = Math.min(this.stops.length - 1, this.cursor + 1);
 		else if (which === "up") this.cursor = Math.max(0, this.cursor - 1);
 		else return;
-		// scroll ahead: keep one row of preview beyond the cursor until the
-		// list can scroll no further
+		this.follow();
+		this.draw();
+	}
+
+	// scroll ahead: keep one row of preview beyond the cursor until the
+	// list can scroll no further
+	follow() {
 		const rows = listRows();
 		let s = this.top;
 		s = Math.max(s, this.cursor + 2 - rows);
 		s = Math.min(s, this.cursor - 1);
 		this.top = Math.max(0, Math.min(s, this.stops.length - rows));
-		this.draw();
 	}
 
 	tick() {}
@@ -77,7 +101,12 @@ export default class StopsScreen {
 				const selected = i === this.cursor;
 				if (selected) r.fillRectangle(p.c.fg, 0, y, layout.width, layout.rowHeight);
 				const fg = selected ? p.c.bg : p.c.fg;
-				r.drawText(stop.name, selected ? p.fontBold : p.font, fg, inset + 2, y + 2);
+				let x = inset + 2;
+				if (stop.fav) {
+					drawFavMark(r, p.c.delay, x, y + (layout.rowHeight >> 1));
+					x += 12;
+				}
+				r.drawText(stop.name, selected ? p.fontBold : p.font, fg, x, y + 2);
 				if (stop.distance != null) {
 					const dist = distText(stop.distance);
 					const distW = r.getTextWidth(dist, p.fontSmall);

@@ -19,8 +19,9 @@ function loadDesign() {
 }
 
 export default class DeparturesScreen {
-	constructor(paint) {
+	constructor(paint, onSelect) {
 		this.p = paint;
+		this.onSelect = onSelect;
 		this.visible = false;
 		this.board = null;
 		this.error = null;
@@ -103,6 +104,11 @@ export default class DeparturesScreen {
 			return;
 		}
 		if (!this.board || !this.board.rows.length) return;
+		if (which === "select") {
+			const sel = this.design.selected(this);
+			if (sel) this.onSelect?.(sel);
+			return;
+		}
 		const count = this.design.rows(this);
 		if (which === "down") this.cursor = Math.min(count - 1, this.cursor + 1);
 		else if (which === "up") this.cursor = Math.max(0, this.cursor - 1);

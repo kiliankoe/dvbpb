@@ -17,6 +17,15 @@ export default {
 	rows: (scr) => scr.board.rows.length,
 	perScreen: () => 1,
 	itemKey: (scr, i) => rowKey(scr.board.rows[i]),
+	// selecting a group means following its very next trip; cancelled ones
+	// have no vehicle to follow
+	selected(scr) {
+		const raw = scr.board.rows[scr.cursor];
+		if (!raw) return null;
+		const row = parseRow(raw);
+		const t = row.times.find((t) => !t.cancelled) || row.times[0];
+		return t ? { line: row.line, direction: row.direction, mot: row.mot, when: t.when } : null;
+	},
 	drawBoard(scr) {
 		const p = scr.p;
 		const r = p.render;

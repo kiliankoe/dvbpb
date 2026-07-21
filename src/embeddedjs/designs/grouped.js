@@ -1,4 +1,4 @@
-import { layout, rowInset, circleInset, timeText, ageText, drawCentered, fitText } from "chrome";
+import { layout, rowInset, circleInset, countRows, timeText, ageText, drawCentered, fitText } from "chrome";
 import { parseRow, rowKey } from "transport";
 
 // Two text lines per grouped row: a colored band with line number and
@@ -67,17 +67,7 @@ function drawRow(scr, row, y, selected) {
 	}
 }
 
-// Rows that actually draw before the bottom arc cuts the list off; keeps
-// the scroll-ahead math honest on round screens.
-const PER_SCREEN = (() => {
-	let n = 0;
-	let y = layout.headerHeight + 2;
-	while (rowInset(y, ROW_H) >= 0) {
-		n++;
-		y += ROW_H;
-	}
-	return n;
-})();
+const PER_SCREEN = countRows(ROW_H);
 
 export default {
 	id: "grouped",
@@ -85,6 +75,15 @@ export default {
 	rows: (scr) => scr.board.rows.length,
 	perScreen: () => PER_SCREEN,
 	itemKey: (scr, i) => rowKey(scr.board.rows[i]),
+	// selecting a group means following its very next trip; cancelled ones
+	// have no vehicle to follow
+	selected(scr) {
+		const raw = scr.board.rows[scr.cursor];
+		if (!raw) return null;
+		const row = parseRow(raw);
+		const t = row.times.find((t) => !t.cancelled) || row.times[0];
+		return t ? { line: row.line, direction: row.direction, mot: row.mot, when: t.when } : null;
+	},
 	drawBoard(scr) {
 		let y = layout.headerHeight + 2;
 		for (let i = scr.scroll; i < scr.board.rows.length; i++) {

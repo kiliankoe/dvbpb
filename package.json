@@ -25,7 +25,7 @@
     "messageKeys": [
       "CMD",
       "STOP_ID",
-      "SEQ",
+      "TRIP_REF",
       "MSG_TYPE",
       "TOTAL",
       "ERROR",

@@ -5,15 +5,12 @@ import Transport from "transport";
 import createPaint from "paint";
 import DeparturesScreen from "departures";
 import StopsScreen from "stops";
-// The trip screen (screens/trip.js) is parked: the SDK 4.17 emulator
-// firmware ignores the heap sizes in mdbl.c (fixed in PebbleOS 4.22,
-// 2026-07-03) and three screens don't fit its ~32 KB XS machine. Once the
-// SDK's emulator firmware catches up: import TripScreen here, add
-// "./screens/trip" to src/embeddedjs/manifest.json, construct it, route
-// onTrip/select — pkjs and the wire protocol already support it.
+import TripScreen from "trip";
 
 const TICK_MS = 5000;
 const REFRESH_MS = 30000;
+// the trip view is for watching a vehicle close in, so it refreshes faster
+const TRIP_REFRESH_MS = 15000;
 
 const render = new Poco(screen);
 const paint = createPaint(render);
@@ -53,14 +50,23 @@ function pop() {
 	// smart entry seats the stops screen under the board without data;
 	// fetch it the first time the user actually backs into it
 	if (t === stops && !stops.stops) transport.requestNearby();
+	// a stay on the trip screen leaves the board stale; top it up right away
+	if (t === departures && departures.board && Date.now() - departures.board.received > 10000) {
+		transport.requestDepartures(departures.board.stopId);
+	}
 }
 
-const departures = new DeparturesScreen(paint);
+const trip = new TripScreen(paint);
+const departures = new DeparturesScreen(paint, (sel) => {
+	trip.reset(sel);
+	transport.requestTrip(sel);
+	push(trip);
+});
 const stops = new StopsScreen(paint, (stop) => {
 	departures.reset(stop.name);
 	transport.requestDepartures(stop.id);
 	push(departures);
-});
+}, (stop) => transport.requestToggleFav(stop.id));
 
 const transport = new Transport({
 	onBoard(board) {
@@ -74,6 +80,9 @@ const transport = new Transport({
 		stops.setStops(list, total);
 		if (!stack.includes(stops)) setStack([stops]);
 	},
+	onTrip(stopsList) {
+		trip.setTrip(stopsList);
+	},
 	onError(reason) {
 		top()?.setError(reason);
 	},
@@ -83,12 +92,19 @@ const transport = new Transport({
 // departures screen opens its design picker on a long press).
 const HOLD_MS = 500;
 const bootTime = Date.now();
+let selectDown = false;
 let selectHold = null;
 new Button({
 	types: ["up", "down", "select", "back"],
 	onPush(state, which) {
 		if (which === "select") {
 			if (state) {
+				// a held key can auto-repeat press events (e.g. the emulator
+				// keyboard); re-arming the hold timer on each would fire
+				// select-long repeatedly and leave a stray timer pending at
+				// release, turning every long press into a select as well
+				if (selectDown) return;
+				selectDown = true;
 				// the Select that launched the app can still be down when we
 				// start; don't let it grow into a long press
 				if (Date.now() - bootTime < 1000) return;
@@ -96,10 +112,13 @@ new Button({
 					selectHold = null;
 					top()?.onButton("select-long");
 				}, HOLD_MS);
-			} else if (selectHold) {
-				Timer.clear(selectHold);
-				selectHold = null;
-				top()?.onButton("select");
+			} else {
+				selectDown = false;
+				if (selectHold) {
+					Timer.clear(selectHold);
+					selectHold = null;
+					top()?.onButton("select");
+				}
 			}
 			return;
 		}
@@ -123,3 +142,6 @@ Timer.repeat(() => {
 		transport.requestDepartures(departures.board.stopId);
 	}
 }, REFRESH_MS);
+Timer.repeat(() => {
+	if (top() === trip && trip.ref) transport.requestTrip(trip.ref);
+}, TRIP_REFRESH_MS);

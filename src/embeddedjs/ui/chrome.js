@@ -66,21 +66,23 @@ export function fitText(render, text, font, maxWidth) {
 	return t + "…";
 }
 
-export function drawHeader(paint, title, right) {
+export function drawHeader(paint, title, right, bg, fg) {
 	const r = paint.render;
-	r.fillRectangle(paint.c.fg, 0, 0, layout.width, layout.headerHeight);
+	bg = bg ?? paint.c.fg;
+	fg = fg ?? paint.c.bg;
+	r.fillRectangle(bg, 0, 0, layout.width, layout.headerHeight);
 	if (layout.round) {
 		// the title band sits in the circle's top chord
 		const maxW = layout.width - 2 * circleInset(layout.headerHeight - 24, layout.headerHeight - 2);
 		const t = fitText(r, title, paint.fontBold, maxW);
 		const w = r.getTextWidth(t, paint.fontBold);
-		r.drawText(t, paint.fontBold, paint.c.bg, (layout.width - w) >> 1, layout.headerHeight - 24);
+		r.drawText(t, paint.fontBold, fg, (layout.width - w) >> 1, layout.headerHeight - 24);
 	} else {
 		const maxW = layout.width - layout.inset * 2 - (right ? 44 : 0);
-		r.drawText(fitText(r, title, paint.fontBold, maxW), paint.fontBold, paint.c.bg, layout.inset, 4);
+		r.drawText(fitText(r, title, paint.fontBold, maxW), paint.fontBold, fg, layout.inset, 4);
 		if (right) {
 			const w = r.getTextWidth(right, paint.fontSmall);
-			r.drawText(right, paint.fontSmall, paint.c.bg, layout.width - layout.inset - w, 8);
+			r.drawText(right, paint.fontSmall, fg, layout.width - layout.inset - w, 8);
 		}
 	}
 }
@@ -100,6 +102,21 @@ export function rowInset(y, h = layout.rowHeight) {
 	return inset;
 }
 
+// Rows that actually draw at pitch h: on round screens the bottom arc cuts
+// the list short of the naive area/height estimate, and scroll math must
+// agree with what's drawn.
+export function countRows(h = layout.rowHeight) {
+	let n = 0;
+	let y = layout.headerHeight + 2;
+	while (rowInset(y, h) >= 0) {
+		n++;
+		y += h;
+	}
+	return n;
+}
+
+const LIST_ROWS = countRows();
+
 export function listRows() {
-	return Math.floor((layout.height - layout.headerHeight - 2) / layout.rowHeight);
+	return LIST_ROWS;
 }

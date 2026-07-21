@@ -8,7 +8,7 @@
 			"./transport",
 			"./ui/*",
 			"./designs/*",
-			"./screens/departures", "./screens/stops"
+			"./screens/*"
 		]
 	}
 }

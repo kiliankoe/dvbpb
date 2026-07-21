@@ -1,4 +1,4 @@
-import { layout, rowInset, ageText, timeText, drawCentered, fitText } from "chrome";
+import { layout, rowInset, countRows, ageText, timeText, drawCentered, fitText } from "chrome";
 import { parseRow } from "transport";
 
 // One departure per line, no grouping: badge chip, direction, minutes.
@@ -27,18 +27,7 @@ function entries(scr) {
 	return b.flat;
 }
 
-// Count the rows that actually draw: on round screens the bottom arc cuts
-// the list short of the naive area/height estimate, and the scroll-ahead
-// math needs the real number.
-const PER_SCREEN = (() => {
-	let n = 0;
-	let y = layout.headerHeight + 2;
-	while (rowInset(y, ROW_H) >= 0) {
-		n++;
-		y += ROW_H;
-	}
-	return n;
-})();
+const PER_SCREEN = countRows(ROW_H);
 
 export default {
 	id: "classic",
@@ -48,6 +37,10 @@ export default {
 	itemKey(scr, i) {
 		const e = entries(scr)[i];
 		return e.line + "\0" + e.direction + "\0" + e.when;
+	},
+	selected(scr) {
+		const e = entries(scr)[scr.cursor];
+		return e ? { line: e.line, direction: e.direction, mot: e.mot, when: e.when } : null;
 	},
 	drawBoard(scr) {
 		const p = scr.p;

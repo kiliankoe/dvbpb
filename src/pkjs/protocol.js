@@ -21,6 +21,7 @@ var CMD = {
   GET_NEARBY: 2,
   INIT: 3,
   GET_TRIP: 4,
+  TOGGLE_FAV: 5,
 };
 
 // trip stop positions on the wire
@@ -112,7 +113,7 @@ function boardMessage(board, stopid, limit) {
 
 function stopsMessage(stops, limit) {
   var rows = stops.slice(0, limit).map(function (s) {
-    return [String(s.id), truncate(s.name, 22), s.distance].join(US);
+    return [String(s.id), truncate(s.name, 22), s.distance == null ? '' : s.distance, s.fav ? '1' : ''].join(US);
   });
   return {
     MSG_TYPE: MSG.STOPS,
@@ -122,14 +123,16 @@ function stopsMessage(stops, limit) {
 }
 
 function tripMessage(stops, limit) {
-  // the board already tells you where you are — the trip view only needs the
-  // current stop and what comes after it
+  // the whole run, start to terminus — the watch colors the string up to
+  // the vehicle. If it doesn't fit, drop the oldest history first, but
+  // never the requested stop ("Current").
   var currentIdx = -1;
   stops.forEach(function (s, i) {
     if (s.position === 'Current') currentIdx = i;
   });
-  var remaining = currentIdx >= 0 ? stops.slice(currentIdx) : stops;
-  var rows = remaining.slice(0, limit).map(function (s) {
+  var start = Math.max(0, stops.length - limit);
+  if (currentIdx >= 0) start = Math.min(start, Math.max(0, currentIdx - 2));
+  var rows = stops.slice(start, start + limit).map(function (s) {
     var pos = s.position === 'Current' ? POS.CURRENT
       : s.position === 'Previous' ? POS.PREVIOUS
       : POS.UPCOMING;
@@ -147,6 +150,29 @@ function tripMessage(stops, limit) {
     TOTAL: rows.length,
     ROWS: rows.join(RS),
   };
+}
+
+// A trip ref from the watch is line US direction US epoch-seconds, built from
+// wire-truncated board data — compare against the same truncation. The time
+// may have drifted (realtime updates since the board was sent), so among
+// line+direction matches the nearest departure wins.
+function findDeparture(departures, ref) {
+  var f = ref.split(US);
+  var line = f[0];
+  var direction = f[1];
+  var when = parseInt(f[2], 10) * 1000;
+  var best = null;
+  var bestDiff = Infinity;
+  departures.forEach(function (d) {
+    if (truncate(d.line, MAX_LINE_LENGTH) !== line) return;
+    if (truncate(d.direction, MAX_DIRECTION_LENGTH) !== direction) return;
+    var diff = Math.abs(d.when - when);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = d;
+    }
+  });
+  return best;
 }
 
 function errorMessage(err) {
@@ -168,5 +194,6 @@ module.exports = {
   boardMessage: boardMessage,
   stopsMessage: stopsMessage,
   tripMessage: tripMessage,
+  findDeparture: findDeparture,
   errorMessage: errorMessage,
 };

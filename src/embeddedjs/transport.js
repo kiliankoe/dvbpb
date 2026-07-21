@@ -3,15 +3,15 @@ import Message from "pebble/message";
 // Must mirror package.json pebble.messageKeys order — codes are 10000+index
 // on both sides.
 const KEYS = [
-	"CMD", "STOP_ID", "SEQ",
+	"CMD", "STOP_ID", "TRIP_REF",
 	"MSG_TYPE", "TOTAL", "ERROR", "STOP_NAME", "ROWS",
 ];
 
-// TRIP (MSG 5, CMD 4, POS codes) is parked with the trip screen — restore
-// its dispatch branch and requestTrip alongside screens/trip.js; see main.js.
-export const MSG = { BOARD: 1, STOPS: 3, ERROR: 9 };
-export const CMD = { GET_DEPARTURES: 1, GET_NEARBY: 2, INIT: 3 };
+export const MSG = { BOARD: 1, STOPS: 3, TRIP: 5, ERROR: 9 };
+export const CMD = { GET_DEPARTURES: 1, GET_NEARBY: 2, INIT: 3, GET_TRIP: 4, TOGGLE_FAV: 5 };
 export const FLAG = { CANCELLED: 1, DELAYED: 2 };
+// trip stop positions relative to the requested stop
+export const POS = { PREVIOUS: 0, CURRENT: 1, UPCOMING: 2 };
 
 // Responses arrive as ONE message with rows packed into a delimited string —
 // the Alloy runtime keeps only a single pending inbound message, so multi-
@@ -54,9 +54,10 @@ export default class Transport {
 		const self = this;
 		this.message = new Message({
 			keys: KEYS,
-			// Default buffers are 8200 bytes each and would eat half the XS
-			// heap; a packed board message stays under 1 KB.
-			input: 2048,
+			// Default buffers are 8200 bytes each and would eat a large slice
+			// of the XS heap; a packed board stays under 1 KB, a full 40-stop
+			// trip under 2 KB.
+			input: 3072,
 			output: 256,
 			// ECMA-419 IO pattern: write() is only legal after onWritable.
 			onWritable() {
@@ -96,6 +97,22 @@ export default class Transport {
 		this.send(new Map([["CMD", CMD.INIT]]));
 	}
 
+	// sel: { line, direction, when } from a board row — pkjs resolves it to a
+	// trip id, so those tokens never cross the link
+	requestTrip(sel) {
+		this.send(new Map([
+			["CMD", CMD.GET_TRIP],
+			["TRIP_REF", sel.line + US + sel.direction + US + sel.when],
+		]));
+	}
+
+	requestToggleFav(stopId) {
+		this.send(new Map([
+			["CMD", CMD.TOGGLE_FAV],
+			["STOP_ID", stopId],
+		]));
+	}
+
 	dispatch(map) {
 		const type = map.get("MSG_TYPE");
 		if (type === MSG.BOARD) {
@@ -115,9 +132,21 @@ export default class Transport {
 			const rows = packed ? String(packed).split(RS).map((raw) => {
 				const f = raw.split(US);
 				// distance is empty for fallback stops sent without a location
-				return { id: f[0], name: f[1], distance: f[2] ? parseInt(f[2], 10) : null };
+				return { id: f[0], name: f[1], distance: f[2] ? parseInt(f[2], 10) : null, fav: f[3] === "1" };
 			}) : [];
 			this.handlers.onStops?.(rows, map.get("TOTAL"));
+		} else if (type === MSG.TRIP) {
+			const packed = map.get("ROWS");
+			const stops = packed ? String(packed).split(RS).map((raw) => {
+				const f = raw.split(US);
+				return {
+					name: f[0],
+					when: parseInt(f[1], 10),
+					pos: parseInt(f[2], 10),
+					cancelled: !!(parseInt(f[3], 10) & FLAG.CANCELLED),
+				};
+			}) : [];
+			this.handlers.onTrip?.(stops);
 		} else if (type === MSG.ERROR) {
 			this.handlers.onError?.(map.get("ERROR"));
 		}
