@@ -1,4 +1,4 @@
-import { assertOk } from "./dm";
+import { assertOk } from "./assertOk";
 import { wgs84ToGk4 } from "./gk4";
 
 var BASE = "https://webapi.vvo-online.de/tr/pointfinder";

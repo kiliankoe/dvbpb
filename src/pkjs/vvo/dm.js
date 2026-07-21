@@ -14,17 +14,6 @@ function request(stopid, opts) {
   return { url: BASE + "/dm", body: JSON.stringify(body) };
 }
 
-function assertOk(json) {
-  var status = (json && json.Status) || {};
-  if (status.Code !== "Ok") {
-    throw new Error(
-      "VVO " +
-        (status.Code || "unknown error") +
-        (status.Message ? ": " + status.Message : ""),
-    );
-  }
-}
-
 function parseDeparture(d) {
   var scheduled = parseDate(d.ScheduledTime);
   var realtime = parseDate(d.RealTime);
@@ -61,4 +50,3 @@ function parse(json) {
 
 export const request = request;
 export const parse = parse;
-export const assertOk = assertOk;
