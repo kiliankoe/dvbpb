@@ -23,6 +23,22 @@ var lastBoard = null;
 var DEFAULT_STOP = { id: '33000028', name: 'Hauptbahnhof', easting: 4621731, northing: 5657519 };
 knownStops[DEFAULT_STOP.id] = DEFAULT_STOP;
 
+// Central stops offered when the stop list is opened without a usable
+// location (e.g. the emulator), instead of a dead-end error. No distances —
+// there's nothing to measure from.
+var FALLBACK_STOPS = [
+  DEFAULT_STOP,
+  { id: '33000013', name: 'Albertplatz', easting: 4622549, northing: 5660141 },
+  { id: '33000037', name: 'Postplatz', easting: 4621656, northing: 5658731 },
+  { id: '33000005', name: 'Pirnaischer Platz', easting: 4622394, northing: 5658597 },
+  { id: '33000742', name: 'Helmholtzstraße', easting: 4621087, northing: 5655922 },
+];
+
+function sendFallbackStops() {
+  FALLBACK_STOPS.forEach(function (s) { knownStops[s.id] = s; });
+  send([protocol.stopsMessage(FALLBACK_STOPS, FALLBACK_STOPS.length)]);
+}
+
 function pump() {
   if (sending || !queue.length) return;
   sending = true;
@@ -188,7 +204,7 @@ Pebble.addEventListener('appmessage', function (e) {
     case protocol.CMD.GET_NEARBY:
       getLocation(function (gk) {
         if (gk) sendNearby(gk);
-        else sendError(new Error('Kein Standort'));
+        else sendFallbackStops();
       });
       break;
     case protocol.CMD.INIT:

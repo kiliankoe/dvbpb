@@ -1,18 +1,15 @@
-import { layout, rowInset, etaMinutes, ageText, drawHeader, drawCentered, fitText } from "chrome";
+import { layout, rowInset, circleInset, etaMinutes, ageText, drawHeader, drawCentered, fitText } from "chrome";
 import { parseRow } from "transport";
 
 // Two text lines per grouped row: a colored band with line number and
 // direction, the departure minutes below it.
 const ROW_H = 48;
 
-// beyond an hour, coarse hours read better than absurd minute counts (and
-// a "+n" delay label stops mattering at that range)
+// beyond an hour, coarse hours read better than absurd minute counts
 function timeText(t) {
 	const mins = etaMinutes(t.when);
 	if (mins > 60) return Math.floor(mins / 60) + "h";
-	let s = mins + "'";
-	if (t.delay > 0) s += "+" + t.delay;
-	return s;
+	return mins + "'";
 }
 
 export default class DeparturesScreen {
@@ -76,7 +73,7 @@ export default class DeparturesScreen {
 		this.draw();
 	}
 
-	drawRow(row, y, inset, selected) {
+	drawRow(row, y, selected) {
 		const p = this.p;
 		const r = p.render;
 		const bg = row.times.every((t) => t.cancelled) && row.times.length
@@ -84,43 +81,57 @@ export default class DeparturesScreen {
 			: p.motColors[row.mot] || p.motColors[0];
 
 		// top line: full-width band with line number and direction; the
-		// cursor inverts it to white-on-black
+		// cursor inverts it to white-on-black. Each text line computes its
+		// own circle inset — the whole-row inset would indent the band by
+		// the row's deepest edge and push lower rows' labels toward the
+		// middle on round screens.
 		const bandH = 22;
 		const bandBg = selected ? p.c.fg : bg;
 		const bandFg = selected ? p.c.bg : p.c.badgeText;
+		const bandInset = layout.inset + circleInset(y, y + bandH);
 		r.fillRectangle(bandBg, 0, y, layout.width, bandH);
-		r.drawText(row.line, p.fontBold, bandFg, inset + 2, y + 1);
+		r.drawText(row.line, p.fontBold, bandFg, bandInset + 2, y + 1);
 		const lineW = r.getTextWidth(row.line, p.fontBold);
-		const dir = fitText(r, row.direction, p.font, layout.width - 2 * inset - lineW - 12);
-		r.drawText(dir, p.font, bandFg, inset + lineW + 10, y + 1);
+		const dir = fitText(r, row.direction, p.font, layout.width - 2 * bandInset - lineW - 12);
+		r.drawText(dir, p.font, bandFg, bandInset + lineW + 10, y + 1);
 
 		// second line: departure times on the dark background — the next one
-		// large and white, the later ones smaller and muted; drop from the
-		// end if they run out of width
+		// large and white (amber when delayed), the later ones smaller and
+		// muted even when delayed, so only the imminent delay draws focus.
+		// Cancelled times go gray and struck through. Drop from the end if
+		// they run out of width.
 		const segs = row.times.map((t, i) => ({
 			text: timeText(t),
 			font: i === 0 ? p.fontBig : p.fontBold,
-			color: t.cancelled ? p.c.cancelled
-				: t.delayed ? p.c.delay
-				: i === 0 ? p.c.fg : p.c.muted,
+			strike: t.cancelled,
+			color: t.cancelled ? p.c.muted
+				: i === 0 ? (t.delayed ? p.c.delay : p.c.fg)
+				: p.c.muted,
 		}));
-		const widths = segs.map((s) => r.getTextWidth(s.text + ",", s.font));
+		const inset = layout.inset + circleInset(y + bandH, y + ROW_H);
+		const wBare = segs.map((s) => r.getTextWidth(s.text, s.font));
+		const wFull = segs.map((s) => r.getTextWidth(s.text + ",", s.font));
 		const maxTimes = layout.width - 2 * inset - 4;
 		let count = segs.length;
 		const total = (n) => {
-			let w = 0;
-			for (let i = 0; i < n; i++) w += widths[i] + 4;
+			let w = wBare[n - 1];
+			for (let i = 0; i < n - 1; i++) w += wFull[i] + 4;
 			return w;
 		};
 		while (count > 1 && total(count) > maxTimes) count--;
-		let x = inset + 2;
+		// aligned on the trailing edge
+		let x = layout.width - inset - total(count);
 		const ty = y + bandH;
 		for (let i = 0; i < count; i++) {
-			const last = i === count - 1;
 			const s = segs[i];
 			// smaller entries sit lower so the baselines roughly align
-			r.drawText(s.text + (last ? "" : ","), s.font, s.color, x, i === 0 ? ty : ty + 5);
-			x += widths[i] + 4;
+			const sy = i === 0 ? ty : ty + 5;
+			r.drawText(s.text, s.font, s.color, x, sy);
+			// no native strikethrough — a thin line through the digits
+			if (s.strike) r.fillRectangle(s.color, x - 1, sy + (i === 0 ? 12 : 9), wBare[i] + 2, 2);
+			// the comma is a separator, not part of the time, so it stays muted
+			if (i < count - 1) r.drawText(",", s.font, p.c.muted, x + wBare[i], sy);
+			x += wFull[i] + 4;
 		}
 	}
 
@@ -143,10 +154,9 @@ export default class DeparturesScreen {
 		} else {
 			let y = top;
 			for (let i = this.scroll; i < this.board.rows.length; i++) {
-				const inset = rowInset(y, ROW_H);
-				if (inset < 0) break;
+				if (rowInset(y, ROW_H) < 0) break;
 				const row = this.board.rows[i];
-				if (row) this.drawRow(parseRow(row), y, inset, i === this.cursor);
+				if (row) this.drawRow(parseRow(row), y, i === this.cursor);
 				y += ROW_H;
 			}
 			if (layout.round && this.board.received) {

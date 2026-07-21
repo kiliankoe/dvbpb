@@ -27,13 +27,12 @@ export function parseRow(raw) {
 		direction: f[1],
 		mot: parseInt(f[2], 10),
 		times: f[3] ? f[3].split(TS).map((t) => {
-			const [when, flags, delay] = t.split(":");
+			const [when, flags] = t.split(":");
 			const bits = parseInt(flags, 10);
 			return {
 				when: parseInt(when, 10),
 				delayed: !!(bits & FLAG.DELAYED),
 				cancelled: !!(bits & FLAG.CANCELLED),
-				delay: parseInt(delay || "0", 10),
 			};
 		}) : [],
 	};
@@ -108,7 +107,8 @@ export default class Transport {
 			const packed = map.get("ROWS");
 			const rows = packed ? String(packed).split(RS).map((raw) => {
 				const f = raw.split(US);
-				return { id: f[0], name: f[1], distance: parseInt(f[2], 10) };
+				// distance is empty for fallback stops sent without a location
+				return { id: f[0], name: f[1], distance: f[2] ? parseInt(f[2], 10) : null };
 			}) : [];
 			this.handlers.onStops?.(rows, map.get("TOTAL"));
 		} else if (type === MSG.ERROR) {

@@ -77,13 +77,15 @@ export default class StopsScreen {
 				const selected = i === this.cursor;
 				if (selected) r.fillRectangle(p.c.fg, 0, y, layout.width, layout.rowHeight);
 				const fg = selected ? p.c.bg : p.c.fg;
-				const dist = distText(stop.distance);
-				const distW = r.getTextWidth(dist, p.fontSmall);
 				r.drawText(stop.name, selected ? p.fontBold : p.font, fg, inset + 2, y + 2);
-				// blank the name where it would run under the distance
-				if (!selected) r.fillRectangle(p.c.bg, layout.width - inset - distW - 6, y, distW + 6, layout.rowHeight);
-				r.drawText(dist, p.fontSmall, selected ? p.c.bg : p.c.muted,
-					layout.width - inset - distW, y + 6);
+				if (stop.distance != null) {
+					const dist = distText(stop.distance);
+					const distW = r.getTextWidth(dist, p.fontSmall);
+					// blank the name where it would run under the distance
+					if (!selected) r.fillRectangle(p.c.bg, layout.width - inset - distW - 6, y, distW + 6, layout.rowHeight);
+					r.drawText(dist, p.fontSmall, selected ? p.c.bg : p.c.muted,
+						layout.width - inset - distW, y + 6);
+				}
 				y += layout.rowHeight;
 			}
 		}

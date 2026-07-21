@@ -28,11 +28,11 @@ test('boardMessage packs grouped rows into one message', () => {
   assert.equal(first[0], '333');
   assert.equal(first[1], 'Ammonstraße');
   assert.equal(first[2], '9'); // PlusBus
-  // absolute departure time in epoch seconds — the watch does the countdown,
-  // so it stays correct between refreshes (and fits an int32); the 1-minute
-  // delay sets the DELAYED bit
-  // when:flags:delay — the 1-minute delay sets the DELAYED bit and rides along
-  assert.deepEqual(first[3].split(protocol.TS), ['1784540820:' + protocol.FLAG.DELAYED + ':1']);
+  // when:flags — absolute departure time in epoch seconds (the watch does
+  // the countdown, so it stays correct between refreshes and fits an int32);
+  // the 1-minute delay sets the DELAYED bit. The delay size itself doesn't
+  // cross the wire — the countdown is already realtime.
+  assert.deepEqual(first[3].split(protocol.TS), ['1784540820:' + protocol.FLAG.DELAYED]);
 });
 
 test('groupDepartures merges same line and direction, capping the times', () => {
@@ -52,6 +52,19 @@ test('groupDepartures merges same line and direction, capping the times', () => 
   assert.equal(groups[0].direction, 'Coschütz');
   assert.deepEqual(groups[0].departures.map((d) => d.when), [1000, 3000, 4000, 5000]);
   assert.equal(groups[1].direction, 'Wilder Mann');
+});
+
+test('boardMessage keeps train line names like "ICE 1653" intact', () => {
+  const dep = (line) => ({
+    id: '1', line, direction: 'Rostock Hauptbahnhof', mot: 'Train',
+    scheduled: 60000, realtime: null, when: 60000,
+    delayMinutes: 0, cancelled: false, occupancy: null,
+  });
+  const board = { stop: 'Hauptbahnhof', place: 'Dresden', departures: [dep('ICE 1653'), dep('Ersatzverkehr 66')] };
+  const rows = protocol.boardMessage(board, '33000028', 5).ROWS
+    .split(protocol.RS).map((r) => r.split(protocol.US));
+  assert.equal(rows[0][0], 'ICE 1653');
+  assert.equal(rows[1][0], 'Ersatzv…');
 });
 
 test('boardMessage truncates long directions', () => {
@@ -90,6 +103,11 @@ test('stopsMessage packs stops into one message', () => {
   const rows = msg.ROWS.split(protocol.RS);
   assert.equal(rows.length, 3);
   assert.deepEqual(rows[0].split(protocol.US), ['33000742', 'Helmholtzstraße', '25']);
+});
+
+test('stopsMessage leaves the distance field empty when unknown', () => {
+  const msg = protocol.stopsMessage([{ id: '33000013', name: 'Albertplatz' }], 5);
+  assert.deepEqual(msg.ROWS.split(protocol.US), ['33000013', 'Albertplatz', '']);
 });
 
 test('a packed 10-group board stays well under the 2 KB watch inbox', () => {

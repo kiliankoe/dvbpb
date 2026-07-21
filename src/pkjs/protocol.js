@@ -35,7 +35,9 @@ var FLAG = {
   DELAYED: 2,
 };
 
-// Wire-size guard only — the watch fits text to the actual row width.
+// Wire-size guards only — the watch fits text to the actual row width.
+// Line names run up to train identifiers like "ICE 1653" or "NJ 40233".
+var MAX_LINE_LENGTH = 8;
 var MAX_DIRECTION_LENGTH = 32;
 
 var MOT_CODES = {
@@ -87,14 +89,13 @@ function boardMessage(board, stopid, limit) {
       var flags = 0;
       if (d.cancelled) flags |= FLAG.CANCELLED;
       if (d.delayMinutes > 0) flags |= FLAG.DELAYED;
-      // epoch seconds so the watch owns the countdown (and it fits an int32);
-      // the delay in minutes rides along for the "+n" label
-      var entry = Math.round(d.when / 1000) + ':' + flags;
-      if (d.delayMinutes > 0) entry += ':' + d.delayMinutes;
-      return entry;
+      // epoch seconds so the watch owns the countdown (and it fits an
+      // int32); the countdown is already realtime, so the delay only
+      // crosses the wire as the DELAYED bit
+      return Math.round(d.when / 1000) + ':' + flags;
     });
     return [
-      truncate(g.line, 5),
+      truncate(g.line, MAX_LINE_LENGTH),
       truncate(g.direction, MAX_DIRECTION_LENGTH),
       motCode(g.mot),
       times.join(TS),
