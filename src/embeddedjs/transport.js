@@ -1,4 +1,5 @@
 import Message from "pebble/message";
+import { errorText } from "strings";
 
 // Must mirror package.json pebble.messageKeys order — codes are 10000+index
 // on both sides.
@@ -148,7 +149,8 @@ export default class Transport {
 			}) : [];
 			this.handlers.onTrip?.(stops);
 		} else if (type === MSG.ERROR) {
-			this.handlers.onError?.(map.get("ERROR"));
+			// errors arrive as codes; the texts live watch-side, localized
+			this.handlers.onError?.(errorText(map.get("ERROR")));
 		}
 	}
 }

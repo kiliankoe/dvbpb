@@ -141,8 +141,15 @@ test('a packed 10-group board stays well under the 2 KB watch inbox', () => {
   assert.ok(msg.ROWS.length < 1200, `ROWS is ${msg.ROWS.length} bytes`);
 });
 
-test('errorMessage carries a short reason', () => {
-  const msg = protocol.errorMessage(new Error('VVO ServiceError: no it connection'));
+test('errorMessage carries the wire code, not text', () => {
+  const err = new Error('network error');
+  err.code = protocol.ERR.NETWORK;
+  const msg = protocol.errorMessage(err);
   assert.equal(msg.MSG_TYPE, protocol.MSG.ERROR);
-  assert.ok(msg.ERROR.length <= 32);
+  assert.equal(msg.ERROR, protocol.ERR.NETWORK);
+});
+
+test('errorMessage defaults uncoded errors to SERVER', () => {
+  const msg = protocol.errorMessage(new Error('VVO ServiceError: no it connection'));
+  assert.equal(msg.ERROR, protocol.ERR.SERVER);
 });

@@ -1,5 +1,6 @@
 import { layout, rowInset, countRows, ageText, timeText, drawCentered, fitText } from "chrome";
 import { parseRow } from "transport";
+import S from "strings";
 
 // One departure per line, no grouping: badge chip, direction, minutes.
 const ROW_H = 27;
@@ -31,7 +32,7 @@ const PER_SCREEN = countRows(ROW_H);
 
 export default {
 	id: "classic",
-	name: "Klassisch",
+	name: S.classic,
 	rows: (scr) => entries(scr).length,
 	perScreen: () => PER_SCREEN,
 	itemKey(scr, i) {

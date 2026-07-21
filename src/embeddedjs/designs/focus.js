@@ -1,5 +1,6 @@
 import { layout, circleInset, etaMinutes, timeText, drawCentered, fitText } from "chrome";
 import { parseRow, rowKey } from "transport";
+import S from "strings";
 
 // One departure filling the screen: big badge and countdown, direction,
 // the group's later times, and the next group teased at the bottom.
@@ -13,7 +14,7 @@ function drawTriangle(r, color, cx, cy) {
 
 export default {
 	id: "focus",
-	name: "Fokus",
+	name: S.focus,
 	rows: (scr) => scr.board.rows.length,
 	perScreen: () => 1,
 	itemKey: (scr, i) => rowKey(scr.board.rows[i]),

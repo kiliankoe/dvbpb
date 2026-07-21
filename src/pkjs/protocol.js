@@ -36,6 +36,15 @@ var FLAG = {
   DELAYED: 2,
 };
 
+// Errors cross the wire as codes; the watch owns the (localized) texts —
+// keep in sync with the table in src/embeddedjs/ui/strings.js.
+var ERR = {
+  SERVER: 1,
+  NETWORK: 2,
+  TIMEOUT: 3,
+  NO_TRIP: 4,
+};
+
 // Wire-size guards only — the watch fits text to the actual row width.
 // Line names run up to train identifiers like "ICE 1653" or "NJ 40233".
 var MAX_LINE_LENGTH = 8;
@@ -176,14 +185,15 @@ function findDeparture(departures, ref) {
 }
 
 function errorMessage(err) {
-  var reason = (err && err.message) || 'unknown error';
-  return { MSG_TYPE: MSG.ERROR, ERROR: truncate(reason.replace(/^VVO /, ''), 32) };
+  // uncoded errors are parse failures and API-level ServiceErrors
+  return { MSG_TYPE: MSG.ERROR, ERROR: (err && err.code) || ERR.SERVER };
 }
 
 module.exports = {
   MSG: MSG,
   CMD: CMD,
   FLAG: FLAG,
+  ERR: ERR,
   MAX_DIRECTION_LENGTH: MAX_DIRECTION_LENGTH,
   POS: POS,
   RS: RS,

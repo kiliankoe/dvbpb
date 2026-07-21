@@ -1,4 +1,5 @@
 import { layout, rowInset, listRows, drawHeader, drawCentered } from "chrome";
+import S from "strings";
 
 function distText(metres) {
 	if (metres < 1000) return metres + "m";
@@ -82,15 +83,15 @@ export default class StopsScreen {
 		const r = p.render;
 		r.begin();
 		r.fillRectangle(p.c.bg, 0, 0, layout.width, layout.height);
-		drawHeader(p, "In der Nähe", null);
+		drawHeader(p, S.nearby, null);
 
 		const top = layout.headerHeight + 2;
 		if (this.error) {
 			drawCentered(p, this.error, p.fontSmall, p.c.muted, top + 20);
 		} else if (!this.stops) {
-			drawCentered(p, "Suche…", p.font, p.c.muted, top + 20);
+			drawCentered(p, S.searching, p.font, p.c.muted, top + 20);
 		} else if (this.total === 0) {
-			drawCentered(p, "Keine Haltestellen", p.font, p.c.muted, top + 20);
+			drawCentered(p, S.noStops, p.font, p.c.muted, top + 20);
 		} else {
 			let y = top;
 			for (let i = this.top; i < this.stops.length; i++) {

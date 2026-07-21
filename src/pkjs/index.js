@@ -193,7 +193,7 @@ var tripTimes = {};
 
 function sendTrip(ref) {
   var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
-  if (!d) return sendError(new Error('Fahrt unbekannt'));
+  if (!d) return sendError({ code: protocol.ERR.NO_TRIP });
   // .NET time token reconstructed from millis; the API ignores the offset
   var time = tripTimes[ref] || '/Date(' + d.when + '-0000)/';
   http.postJson(trip.request(d.id, time, lastBoard.stopid), function (err, json) {

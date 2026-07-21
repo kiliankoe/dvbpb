@@ -1,5 +1,6 @@
 import { layout, rowInset, circleInset, countRows, timeText, ageText, drawCentered, fitText } from "chrome";
 import { parseRow, rowKey } from "transport";
+import S from "strings";
 
 // Two text lines per grouped row: a colored band with line number and
 // direction, the departure minutes below it.
@@ -71,7 +72,7 @@ const PER_SCREEN = countRows(ROW_H);
 
 export default {
 	id: "grouped",
-	name: "Gruppiert",
+	name: S.grouped,
 	rows: (scr) => scr.board.rows.length,
 	perScreen: () => PER_SCREEN,
 	itemKey: (scr, i) => rowKey(scr.board.rows[i]),

@@ -1,6 +1,8 @@
 // Shared layout metrics and drawing helpers. Kept in one module — the default
 // XS machine is tiny and per-screen copies of these were enough to exhaust it.
 
+import S from "strings";
+
 const round = screen.width === screen.height;
 const radius = screen.width >> 1;
 
@@ -51,7 +53,7 @@ export function clockText(when) {
 
 export function ageText(received) {
 	const secs = Math.floor((Date.now() - received) / 1000);
-	if (secs < 5) return "now";
+	if (secs < 5) return S.now;
 	if (secs < 60) return secs + "s";
 	return Math.floor(secs / 60) + "m";
 }

@@ -1,4 +1,5 @@
 import { layout, ageText, drawHeader, drawCentered } from "chrome";
+import S from "strings";
 import { parseRow } from "transport";
 import grouped from "grouped";
 import focus from "focus";
@@ -158,9 +159,9 @@ export default class DeparturesScreen {
 		if (this.error) {
 			drawCentered(p, this.error, p.fontSmall, p.c.muted, top + 20);
 		} else if (!this.board) {
-			drawCentered(p, "Lade…", p.font, p.c.muted, top + 20);
+			drawCentered(p, S.loading, p.font, p.c.muted, top + 20);
 		} else if (this.board.total === 0) {
-			drawCentered(p, "Keine Abfahrten", p.font, p.c.muted, top + 20);
+			drawCentered(p, S.noDepartures, p.font, p.c.muted, top + 20);
 		} else {
 			this.design.drawBoard(this);
 		}

@@ -1,4 +1,13 @@
+var ERR = require('./protocol').ERR;
+
 var TIMEOUT_MS = 10000;
+
+// the code is what reaches the watch; the message only serves debugging
+function fail(message, code) {
+  var e = new Error(message);
+  e.code = code;
+  return e;
+}
 
 function requestJson(method, url, body, cb) {
   var xhr = new XMLHttpRequest();
@@ -7,18 +16,18 @@ function requestJson(method, url, body, cb) {
   if (body) xhr.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
   xhr.onload = function () {
     if (xhr.status < 200 || xhr.status >= 300) {
-      return cb(new Error('HTTP ' + xhr.status));
+      return cb(fail('HTTP ' + xhr.status, ERR.SERVER));
     }
     var json;
     try {
       json = JSON.parse(xhr.responseText);
     } catch (e) {
-      return cb(new Error('bad JSON from API'));
+      return cb(fail('bad JSON from API', ERR.SERVER));
     }
     cb(null, json);
   };
-  xhr.onerror = function () { cb(new Error('network error')); };
-  xhr.ontimeout = function () { cb(new Error('request timed out')); };
+  xhr.onerror = function () { cb(fail('network error', ERR.NETWORK)); };
+  xhr.ontimeout = function () { cb(fail('request timed out', ERR.TIMEOUT)); };
   xhr.send(body || null);
 }
 

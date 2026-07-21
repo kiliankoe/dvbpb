@@ -1,11 +1,12 @@
 import { layout, rowInset, listRows, nowSeconds, clockText, CLOCK_AFTER_MINUTES, drawHeader, drawCentered, fitText } from "chrome";
 import { POS } from "transport";
+import S from "strings";
 
-// Rounded up: a stop 30 s out is "1'", not a misleading "jetzt" — that is
+// Rounded up: a stop 30 s out is "1'", not a misleading "now" — that is
 // reserved for the moment the vehicle is actually there.
 function etaText(when) {
 	const mins = Math.ceil((when - nowSeconds()) / 60);
-	if (mins <= 0) return "jetzt";
+	if (mins <= 0) return S.now;
 	if (mins > CLOCK_AFTER_MINUTES) return clockText(when);
 	return mins + "'";
 }
@@ -90,14 +91,14 @@ export default class TripScreen {
 		const mot = this.ref ? p.motColors[this.ref.mot] || p.motColors[0] : p.c.fg;
 		r.begin();
 		r.fillRectangle(p.c.bg, 0, 0, layout.width, layout.height);
-		drawHeader(p, this.ref ? this.ref.line + "  " + this.ref.direction : "Fahrt",
+		drawHeader(p, this.ref ? this.ref.line + "  " + this.ref.direction : S.trip,
 			null, mot, p.c.badgeText);
 
 		const top = layout.headerHeight + 2;
 		if (this.error) {
 			drawCentered(p, this.error, p.fontSmall, p.c.muted, top + 20);
 		} else if (!this.stops) {
-			drawCentered(p, "Lade…", p.font, p.c.muted, top + 20);
+			drawCentered(p, S.loading, p.font, p.c.muted, top + 20);
 		} else {
 			const now = nowSeconds();
 			const passed = this.lastPassed();
@@ -145,7 +146,7 @@ export default class TripScreen {
 				}
 
 				// stops the vehicle already left show no time — the colored
-				// string marks them; the boarding stop keeps its "jetzt"
+				// string marks them; the boarding stop keeps its "now"
 				const behind = stop.when <= now;
 				const eta = stop.cancelled ? "X" : behind && !own ? null : etaText(stop.when);
 				let etaX = layout.width - inset;
