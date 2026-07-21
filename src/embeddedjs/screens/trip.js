@@ -1,6 +1,6 @@
 import {
-  circleInset,
   CLOCK_AFTER_MINUTES,
+  circleInset,
   clockText,
   drawCentered,
   drawHeader,
@@ -53,7 +53,7 @@ export default class TripScreen {
     this.stops = null;
     this.error = null;
     this.scroll = 0;
-    this.autoScroll = true;
+    this.follow = true;
   }
 
   reset(sel) {
@@ -61,13 +61,13 @@ export default class TripScreen {
     this.stops = null;
     this.error = null;
     this.scroll = 0;
-    this.autoScroll = true;
+    this.follow = true;
   }
 
   setTrip(stops) {
     this.stops = stops;
     this.error = null;
-    if (this.autoScroll) this.followVehicle();
+    this.keepCentered();
     this.draw();
   }
 
@@ -87,17 +87,28 @@ export default class TripScreen {
     return passed;
   }
 
-  // Anchor the boarding stop low in view with the approaching vehicle
-  // above it; while the vehicle is further out (or already past), follow
-  // the vehicle instead so the progress stays on screen.
-  followVehicle() {
-    const rows = listRows();
+  clampScroll(s) {
+    return Math.max(0, Math.min(s, this.stops.length - listRows()));
+  }
+
+  midRow() {
+    return listRows() >> 1;
+  }
+
+  // The view rides along with the vehicle, holding it on the middle row —
+  // from the first draw, since scroll starts at 0 and the vehicle is dragged
+  // up into place. Above the middle nothing moves, so early in a run the
+  // whole start of the line stays visible, and a manual scroll forward simply
+  // waits for the vehicle to catch up. Scrolling back drops the lock
+  // (onButton); re-arming it only once the vehicle sits at or above the
+  // middle again is what keeps the next tick from yanking the view forward
+  // while the user is looking at earlier stops.
+  keepCentered() {
+    const mid = this.midRow();
     const passed = this.lastPassed();
-    const own = this.stops.findIndex((s) => s.pos === POS.CURRENT);
-    let s = own >= 0 ? own - (rows - 2) : 0;
-    s = Math.max(s, passed - (rows - 2));
-    if (passed >= 0) s = Math.min(s, passed);
-    this.scroll = Math.max(0, Math.min(s, this.stops.length - rows));
+    const row = passed - this.scroll;
+    if (row <= mid) this.follow = true;
+    if (this.follow && row > mid) this.scroll = this.clampScroll(passed - mid);
   }
 
   setError(reason) {
@@ -107,16 +118,19 @@ export default class TripScreen {
 
   onButton(which) {
     if (!this.stops) return;
-    const max = Math.max(0, this.stops.length - listRows());
-    if (which === "down") this.scroll = Math.min(max, this.scroll + 1);
-    else if (which === "up") this.scroll = Math.max(0, this.scroll - 1);
+    if (which === "down") this.scroll = this.clampScroll(this.scroll + 1);
+    else if (which === "up") this.scroll = this.clampScroll(this.scroll - 1);
     else return;
-    // a refresh shouldn't yank the view back while the user is exploring
-    this.autoScroll = false;
+    // Re-derive the lock right here rather than clearing it and waiting for
+    // the next tick: a stop passing inside that window would push the vehicle
+    // below the middle with the lock still down, losing it for good.
+    this.follow = this.lastPassed() - this.scroll <= this.midRow();
     this.draw();
   }
 
   tick() {
+    // the vehicle advances with the clock, not just with a refresh
+    if (this.stops) this.keepCentered();
     this.draw();
   }
 
