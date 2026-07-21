@@ -23,6 +23,27 @@ test('tripMessage sends the whole run, start to terminus', () => {
   assert.equal(rows[22][2], String(protocol.POS.UPCOMING));
 });
 
+test('tripMessage only trims names too long for any row', () => {
+  const stops = [
+    // the longest real-world VVO stop name, 39 chars
+    { name: 'Dresden Ammonstraße / Budapester Straße', when: 60000, position: 'Current', cancelled: false },
+    { name: 'X'.repeat(45), when: 120000, position: 'Next', cancelled: false },
+  ];
+  const msg = protocol.tripMessage(stops, 40);
+  const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
+  assert.equal(rows[0][0], 'Dresden Ammonstraße / Budapester Straße');
+  assert.equal(rows[1][0], 'X'.repeat(39) + '…');
+});
+
+test('a packed 40-stop trip of worst-case names fits the 3 KB watch inbox', () => {
+  const stops = [];
+  for (let i = 0; i < 40; i++) {
+    stops.push({ name: 'X'.repeat(45), when: i * 60000, position: 'Previous', cancelled: true });
+  }
+  const msg = protocol.tripMessage(stops, 40);
+  assert.ok(msg.ROWS.length < 2600, `ROWS is ${msg.ROWS.length} bytes`);
+});
+
 test('tripMessage trims the oldest history first when the run exceeds the limit', () => {
   const stops = trip.parse(fixture);
   const msg = protocol.tripMessage(stops, 5);

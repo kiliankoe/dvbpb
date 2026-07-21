@@ -1,14 +1,33 @@
-import { layout, rowInset, listRows, nowSeconds, clockText, CLOCK_AFTER_MINUTES, drawHeader, drawCentered, fitText } from "chrome";
+import { layout, rowInset, circleInset, listRows, nowSeconds, clockText, CLOCK_AFTER_MINUTES, drawHeader, drawCentered, fitText } from "chrome";
 import { POS } from "transport";
 import S from "strings";
 
-// Rounded up: a stop 30 s out is "1'", not a misleading "now" — that is
-// reserved for the moment the vehicle is actually there.
+// Rounded up: a stop 30 s out reads "1'"; once the time passes, the caller
+// drops the ETA entirely — the colored string marks reached stops.
 function etaText(when) {
 	const mins = Math.ceil((when - nowSeconds()) / 60);
-	if (mins <= 0) return S.now;
 	if (mins > CLOCK_AFTER_MINUTES) return clockText(when);
 	return mins + "'";
+}
+
+// The string hugs the display's left edge: straight on rect screens, an arc
+// parallel to the bezel on round ones. Poco has no line primitive, so the
+// curve is scanlines grouped into thin rectangles wherever x is constant.
+function stringX(y) {
+	return layout.inset + circleInset(y, y) + 8;
+}
+
+function drawString(r, color, y0, y1) {
+	let ys = y0;
+	let x = stringX(y0);
+	for (let y = y0 + 1; y < y1; y++) {
+		const nx = stringX(y);
+		if (nx === x) continue;
+		r.fillRectangle(color, x - 1, ys, 2, y - ys);
+		ys = y;
+		x = nx;
+	}
+	r.fillRectangle(color, x - 1, ys, 2, y1 - ys);
 }
 
 // Perlschnur of the selected trip: the stop sequence as a timeline, colored
@@ -103,14 +122,6 @@ export default class TripScreen {
 			const now = nowSeconds();
 			const passed = this.lastPassed();
 
-			// a straight string of pearls: anchor the dot column at the deepest
-			// inset among the visible rows, or it stair-steps along the circle
-			let dotX = 0;
-			for (let yy = top; rowInset(yy) >= 0; yy += layout.rowHeight) {
-				dotX = Math.max(dotX, rowInset(yy));
-			}
-			dotX += 8;
-
 			let y = top;
 			for (let i = this.scroll; i < this.stops.length; i++) {
 				const inset = rowInset(y);
@@ -124,16 +135,30 @@ export default class TripScreen {
 				// the line's color turns white on the own row's colored band
 				const motOn = own ? p.c.badgeText : mot;
 				const cy = y + (layout.rowHeight >> 1);
+				const dotX = stringX(cy);
 				// timeline: two half-segments per row, colored where the
 				// vehicle has already been. Only the run's true first and last
 				// stop terminate the string — a scrolled-off neighbor still
-				// gets its connecting stub.
+				// gets its connecting stub. The stubs reach 4 px into the
+				// neighboring rows, so each piece picks the white variant by
+				// the band it lands on, not by the row that draws it.
+				const seg = (y0, y1, isPassed, onBand) => {
+					if (y1 <= y0) return;
+					drawString(r, isPassed ? (onBand ? p.c.badgeText : mot) : p.c.muted, y0, y1);
+				};
+				const prevOwn = i > 0 && this.stops[i - 1].pos === POS.CURRENT;
+				const nextOwn = i + 1 < this.stops.length && this.stops[i + 1].pos === POS.CURRENT;
+				const yb = y + layout.rowHeight;
 				if (i > 0) {
-					const y0 = i === this.scroll ? y : y - 4; // stay off the header
-					r.fillRectangle(i <= passed ? motOn : p.c.muted, dotX - 1, y0, 2, cy - y0);
+					const aPassed = i <= passed;
+					// stay off the header on the first visible row
+					if (i !== this.scroll) seg(y - 4, y, aPassed, prevOwn);
+					seg(y, cy, aPassed, own);
 				}
 				if (i < this.stops.length - 1) {
-					r.fillRectangle(i + 1 <= passed ? motOn : p.c.muted, dotX - 1, cy, 2, (layout.rowHeight >> 1) + 4);
+					const bPassed = i + 1 <= passed;
+					seg(cy, yb, bPassed, own);
+					seg(yb, cy + (layout.rowHeight >> 1) + 4, bPassed, nextOwn);
 				}
 				if (i <= passed) {
 					// filled up to the vehicle, which gets the biggest dot
@@ -145,10 +170,9 @@ export default class TripScreen {
 					r.fillRectangle(rowBg, dotX - 2, cy - 2, 4, 4);
 				}
 
-				// stops the vehicle already left show no time — the colored
-				// string marks them; the boarding stop keeps its "now"
-				const behind = stop.when <= now;
-				const eta = stop.cancelled ? "X" : behind && !own ? null : etaText(stop.when);
+				// stops the vehicle already reached show no time — the colored
+				// string and the filled dots mark them
+				const eta = stop.cancelled ? "X" : stop.when <= now ? null : etaText(stop.when);
 				let etaX = layout.width - inset;
 				if (eta) {
 					const etaFont = own ? p.fontBold : p.fontSmall;
@@ -163,8 +187,11 @@ export default class TripScreen {
 					: i < passed ? p.c.muted
 					: p.c.fg;
 				const nameFont = own ? p.fontBold : p.font;
-				r.drawText(fitText(r, stop.name, nameFont, etaX - 8 - (dotX + 12)),
-					nameFont, nameColor, dotX + 12, y + 2);
+				// the dot sits at the row-center inset; the name spans the whole
+				// row height, so on steep arc rows it needs the row's full inset
+				const nameX = Math.max(dotX + 12, inset + 8);
+				r.drawText(fitText(r, stop.name, nameFont, etaX - 8 - nameX),
+					nameFont, nameColor, nameX, y + 2);
 				y += layout.rowHeight;
 			}
 		}

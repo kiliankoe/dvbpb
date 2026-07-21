@@ -57,7 +57,7 @@ export default class Transport {
 			keys: KEYS,
 			// Default buffers are 8200 bytes each and would eat a large slice
 			// of the XS heap; a packed board stays under 1 KB, a full 40-stop
-			// trip under 2 KB.
+			// trip under 2.5 KB even with worst-case names.
 			input: 3072,
 			output: 256,
 			// ECMA-419 IO pattern: write() is only legal after onWritable.

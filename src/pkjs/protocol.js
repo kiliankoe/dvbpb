@@ -148,7 +148,8 @@ function tripMessage(stops, limit) {
     var flags = 0;
     if (s.cancelled) flags |= FLAG.CANCELLED;
     return [
-      truncate(s.name, 20),
+      // wire-size guard only; the watch fits names to the actual row width
+      truncate(s.name, 40),
       Math.round(s.when / 1000),
       pos,
       flags,
