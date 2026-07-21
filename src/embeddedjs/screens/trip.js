@@ -60,6 +60,12 @@ export default class TripScreen {
 		this.draw();
 	}
 
+	// once the vehicle reached the terminus there's nothing left to refresh —
+	// and a finished run's query anchor would drift to the line's next run
+	finished() {
+		return !!this.stops && this.lastPassed() >= this.stops.length - 1;
+	}
+
 	// index of the last stop the vehicle already departed
 	lastPassed() {
 		const now = nowSeconds();

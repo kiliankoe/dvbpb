@@ -192,6 +192,29 @@ function findDeparture(departures, ref) {
   return best;
 }
 
+// Mark positions relative to the boarding stop, identified by its immutable
+// SCHEDULED time (loop runs serve a stop twice, and a response can even be
+// a different run of the course — see sendTrip in index.js). Returns the
+// boarding stop's index, or -1 when this response is not the followed run;
+// positions are then left untouched so a wrong run is detectable.
+function markBoarding(stops, stopid, scheduledMs) {
+  var idx = -1;
+  var best = 60000; // more than a minute off means another run
+  stops.forEach(function (s, i) {
+    if (String(s.id) !== String(stopid)) return;
+    var diff = Math.abs((s.scheduled || s.when) - scheduledMs);
+    if (diff < best) {
+      best = diff;
+      idx = i;
+    }
+  });
+  if (idx < 0) return -1;
+  stops.forEach(function (s, i) {
+    s.position = i < idx ? 'Previous' : i === idx ? 'Current' : 'Upcoming';
+  });
+  return idx;
+}
+
 function errorMessage(err) {
   // uncoded errors are parse failures and API-level ServiceErrors
   return { MSG_TYPE: MSG.ERROR, ERROR: (err && err.code) || ERR.SERVER };
@@ -212,6 +235,7 @@ module.exports = {
   boardMessage: boardMessage,
   stopsMessage: stopsMessage,
   tripMessage: tripMessage,
+  markBoarding: markBoarding,
   findDeparture: findDeparture,
   errorMessage: errorMessage,
 };

@@ -186,17 +186,33 @@ function toggleFavorite(stopid) {
   sendStops(lastStopsCtx.nearby, lastStopsCtx.gk);
 }
 
-// Freshest realtime of the followed run at our stop, keyed by its watch-side
-// ref: a (tripid, time) query with a stale time can drift to the line's NEXT
-// run, so refreshes re-query with the time the API itself last reported.
-var tripTimes = {};
+// A followed run has no id of its own: the tripid names the line's course
+// and /dm/trip matches "next realtime departure at stopid >= time". Future
+// departure times jitter with realtime updates (a run turning up a minute
+// early makes yesterday's token suddenly match the line's NEXT run), but
+// past ones are frozen forever. So every refresh sends the same query —
+// the boarding stop, with a token safely before the followed departure —
+// and each response is verified against the departure's immutable
+// scheduled time so another run of the course is never shown.
+var tripRuns = {};
+var TRIP_MARGIN_MS = 90000;
 
 function sendTrip(ref) {
-  var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
-  if (!d) return sendError({ code: protocol.ERR.NO_TRIP });
+  var run = tripRuns[ref];
+  if (!run) {
+    var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
+    if (!d) return sendError({ code: protocol.ERR.NO_TRIP });
+    tripRuns = {}; // one followed trip at a time
+    run = tripRuns[ref] = {
+      tripid: d.id,
+      stopid: lastBoard.stopid,
+      when: d.when,
+      scheduled: d.scheduled || d.when,
+    };
+  }
   // .NET time token reconstructed from millis; the API ignores the offset
-  var time = tripTimes[ref] || '/Date(' + d.when + '-0000)/';
-  http.postJson(trip.request(d.id, time, lastBoard.stopid), function (err, json) {
+  var time = '/Date(' + (run.when - TRIP_MARGIN_MS) + '-0000)/';
+  http.postJson(trip.request(run.tripid, time, run.stopid), function (err, json) {
     if (err) return sendError(err);
     var stops;
     try {
@@ -204,12 +220,10 @@ function sendTrip(ref) {
     } catch (e) {
       return sendError(e);
     }
-    for (var i = 0; i < stops.length; i++) {
-      if (stops[i].position === 'Current' && stops[i].when) {
-        tripTimes = {};
-        tripTimes[ref] = '/Date(' + stops[i].when + '-0000)/';
-        break;
-      }
+    if (protocol.markBoarding(stops, run.stopid, run.scheduled) < 0) {
+      // wrong run answered (e.g. the previous one running very late);
+      // the watch keeps its current view on refresh errors
+      return sendError({ code: protocol.ERR.NO_TRIP });
     }
     send([protocol.tripMessage(stops, 40)]);
   });

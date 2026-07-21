@@ -143,5 +143,5 @@ Timer.repeat(() => {
 	}
 }, REFRESH_MS);
 Timer.repeat(() => {
-	if (top() === trip && trip.ref) transport.requestTrip(trip.ref);
+	if (top() === trip && trip.ref && !trip.finished()) transport.requestTrip(trip.ref);
 }, TRIP_REFRESH_MS);

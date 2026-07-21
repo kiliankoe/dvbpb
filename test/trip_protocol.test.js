@@ -66,6 +66,36 @@ test('tripMessage trims the oldest history first when the run exceeds the limit'
   assert.equal(rows[3][2], String(protocol.POS.CURRENT));
 });
 
+// The response may be another run of the same course entirely (the API
+// matches runs by mutable realtime departures); the boarding stop's
+// immutable SCHEDULED time is the run's only reliable fingerprint.
+test('markBoarding marks positions by the boarding stop\'s scheduled time', () => {
+  const stops = [
+    { id: 'A', scheduled: 60000, when: 65000, position: 'Previous' },
+    { id: 'B', scheduled: 120000, when: 125000, position: 'Previous' },
+    { id: 'C', scheduled: 180000, when: 185000, position: 'Current' },
+  ];
+  assert.equal(protocol.markBoarding(stops, 'B', 120000), 1);
+  assert.deepEqual(stops.map((s) => s.position), ['Previous', 'Current', 'Upcoming']);
+});
+
+test('markBoarding disambiguates loop stops by scheduled time', () => {
+  const stops = [
+    { id: 'L', scheduled: 60000, when: 60000, position: 'Previous' },
+    { id: 'X', scheduled: 120000, when: 120000, position: 'Previous' },
+    { id: 'L', scheduled: 300000, when: 300000, position: 'Previous' },
+  ];
+  assert.equal(protocol.markBoarding(stops, 'L', 300000), 2);
+  assert.deepEqual(stops.map((s) => s.position), ['Previous', 'Previous', 'Current']);
+});
+
+test('markBoarding rejects a response from a different run', () => {
+  // same stop, but scheduled 5 minutes off — the line's next run
+  const stops = [{ id: 'B', scheduled: 420000, when: 420000, position: 'Current' }];
+  assert.equal(protocol.markBoarding(stops, 'B', 120000), -1);
+  assert.equal(stops[0].position, 'Current'); // untouched
+});
+
 test('tripMessage never trims away the requested stop', () => {
   const stop = (i, position) => ({
     name: 'Stop ' + i, when: i * 60000, position: position, cancelled: false,
