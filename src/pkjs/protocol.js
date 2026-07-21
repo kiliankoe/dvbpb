@@ -5,9 +5,9 @@
 
 // ASCII record/unit/group separators — they can't appear in stop or line
 // names. TS separates the departure times within one grouped row.
-var RS = '\x1e';
-var US = '\x1f';
-var TS = '\x1d';
+var RS = "\x1e";
+var US = "\x1f";
+var TS = "\x1d";
 
 var MSG = {
   BOARD: 1,
@@ -67,14 +67,14 @@ function motCode(mot) {
 }
 
 function truncate(s, max) {
-  s = s || '';
-  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  s = s || "";
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
 // An app for Dresden doesn't need to say "Dresden" on every stop; other
 // places keep their prefix — being out of town is worth knowing.
 function stripCity(s) {
-  return (s || '').replace(/^(Dresden|DD) /, '');
+  return (s || "").replace(/^(Dresden|DD) /, "");
 }
 
 // Departures that share line and direction collapse into one board row with
@@ -83,7 +83,7 @@ function groupDepartures(departures, maxTimes) {
   var groups = [];
   var byKey = {};
   departures.forEach(function (d) {
-    var key = d.line + '\x00' + d.direction;
+    var key = d.line + "\x00" + d.direction;
     var g = byKey[key];
     if (!g) {
       g = { line: d.line, direction: d.direction, mot: d.mot, departures: [] };
@@ -95,28 +95,32 @@ function groupDepartures(departures, maxTimes) {
   // soonest option first: the feed is ordered by scheduled time, but the
   // shown times are realtime, so delayed vehicles would otherwise sort ahead
   // of punctual ones
-  groups.sort(function (a, b) { return a.departures[0].when - b.departures[0].when; });
+  groups.sort(function (a, b) {
+    return a.departures[0].when - b.departures[0].when;
+  });
   return groups;
 }
 
 function boardMessage(board, stopid, limit) {
-  var rows = groupDepartures(board.departures, 4).slice(0, limit).map(function (g) {
-    var times = g.departures.map(function (d) {
-      var flags = 0;
-      if (d.cancelled) flags |= FLAG.CANCELLED;
-      if (d.delayMinutes > 0) flags |= FLAG.DELAYED;
-      // epoch seconds so the watch owns the countdown (and it fits an
-      // int32); the countdown is already realtime, so the delay only
-      // crosses the wire as the DELAYED bit
-      return Math.round(d.when / 1000) + ':' + flags;
+  var rows = groupDepartures(board.departures, 4)
+    .slice(0, limit)
+    .map(function (g) {
+      var times = g.departures.map(function (d) {
+        var flags = 0;
+        if (d.cancelled) flags |= FLAG.CANCELLED;
+        if (d.delayMinutes > 0) flags |= FLAG.DELAYED;
+        // epoch seconds so the watch owns the countdown (and it fits an
+        // int32); the countdown is already realtime, so the delay only
+        // crosses the wire as the DELAYED bit
+        return Math.round(d.when / 1000) + ":" + flags;
+      });
+      return [
+        truncate(g.line, MAX_LINE_LENGTH),
+        truncate(stripCity(g.direction), MAX_DIRECTION_LENGTH),
+        motCode(g.mot),
+        times.join(TS),
+      ].join(US);
     });
-    return [
-      truncate(g.line, MAX_LINE_LENGTH),
-      truncate(stripCity(g.direction), MAX_DIRECTION_LENGTH),
-      motCode(g.mot),
-      times.join(TS),
-    ].join(US);
-  });
   return {
     MSG_TYPE: MSG.BOARD,
     STOP_ID: String(stopid),
@@ -128,7 +132,12 @@ function boardMessage(board, stopid, limit) {
 
 function stopsMessage(stops, limit) {
   var rows = stops.slice(0, limit).map(function (s) {
-    return [String(s.id), truncate(s.name, 22), s.distance == null ? '' : s.distance, s.fav ? '1' : ''].join(US);
+    return [
+      String(s.id),
+      truncate(s.name, 22),
+      s.distance == null ? "" : s.distance,
+      s.fav ? "1" : "",
+    ].join(US);
   });
   return {
     MSG_TYPE: MSG.STOPS,
@@ -143,14 +152,17 @@ function tripMessage(stops, limit) {
   // never the requested stop ("Current").
   var currentIdx = -1;
   stops.forEach(function (s, i) {
-    if (s.position === 'Current') currentIdx = i;
+    if (s.position === "Current") currentIdx = i;
   });
   var start = Math.max(0, stops.length - limit);
   if (currentIdx >= 0) start = Math.min(start, Math.max(0, currentIdx - 2));
   var rows = stops.slice(start, start + limit).map(function (s) {
-    var pos = s.position === 'Current' ? POS.CURRENT
-      : s.position === 'Previous' ? POS.PREVIOUS
-      : POS.UPCOMING;
+    var pos =
+      s.position === "Current"
+        ? POS.CURRENT
+        : s.position === "Previous"
+          ? POS.PREVIOUS
+          : POS.UPCOMING;
     var flags = 0;
     if (s.cancelled) flags |= FLAG.CANCELLED;
     return [
@@ -182,7 +194,8 @@ function findDeparture(departures, ref) {
   departures.forEach(function (d) {
     if (truncate(d.line, MAX_LINE_LENGTH) !== line) return;
     // the ref's direction went through the same strip+truncate on its way out
-    if (truncate(stripCity(d.direction), MAX_DIRECTION_LENGTH) !== direction) return;
+    if (truncate(stripCity(d.direction), MAX_DIRECTION_LENGTH) !== direction)
+      return;
     var diff = Math.abs(d.when - when);
     if (diff < bestDiff) {
       bestDiff = diff;
@@ -210,7 +223,7 @@ function markBoarding(stops, stopid, scheduledMs) {
   });
   if (idx < 0) return -1;
   stops.forEach(function (s, i) {
-    s.position = i < idx ? 'Previous' : i === idx ? 'Current' : 'Upcoming';
+    s.position = i < idx ? "Previous" : i === idx ? "Current" : "Upcoming";
   });
   return idx;
 }
@@ -220,22 +233,20 @@ function errorMessage(err) {
   return { MSG_TYPE: MSG.ERROR, ERROR: (err && err.code) || ERR.SERVER };
 }
 
-module.exports = {
-  MSG: MSG,
-  CMD: CMD,
-  FLAG: FLAG,
-  ERR: ERR,
-  MAX_DIRECTION_LENGTH: MAX_DIRECTION_LENGTH,
-  POS: POS,
-  RS: RS,
-  US: US,
-  TS: TS,
-  motCode: motCode,
-  groupDepartures: groupDepartures,
-  boardMessage: boardMessage,
-  stopsMessage: stopsMessage,
-  tripMessage: tripMessage,
-  markBoarding: markBoarding,
-  findDeparture: findDeparture,
-  errorMessage: errorMessage,
-};
+export const MSG = MSG;
+export const CMD = CMD;
+export const FLAG = FLAG;
+export const ERR = ERR;
+export const MAX_DIRECTION_LENGTH = MAX_DIRECTION_LENGTH;
+export const POS = POS;
+export const RS = RS;
+export const US = US;
+export const TS = TS;
+export const motCode = motCode;
+export const groupDepartures = groupDepartures;
+export const boardMessage = boardMessage;
+export const stopsMessage = stopsMessage;
+export const tripMessage = tripMessage;
+export const markBoarding = markBoarding;
+export const findDeparture = findDeparture;
+export const errorMessage = errorMessage;

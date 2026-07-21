@@ -1,10 +1,23 @@
-var http = require('./http');
-var protocol = require('./protocol');
-var favorites = require('./favorites');
-var dm = require('./vvo/dm');
-var pointfinder = require('./vvo/pointfinder');
-var trip = require('./vvo/trip');
-var gk4 = require('./vvo/gk4');
+import { merge, toggle } from "./favorites";
+import { getJson, postJson } from "./http";
+import {
+  boardMessage,
+  CMD,
+  ERR,
+  errorMessage,
+  findDeparture,
+  markBoarding,
+  stopsMessage,
+  tripMessage,
+} from "./protocol";
+import { parse, request } from "./vvo/dm";
+import { wgs84ToGk4 } from "./vvo/gk4";
+import {
+  parse as _parse,
+  stops as _stops,
+  nearbyUrlGk,
+} from "./vvo/pointfinder";
+import { parse as __parse, request as _request } from "./vvo/trip";
 
 // One message in flight at a time; AppMessage has no queue on the phone side.
 var queue = [];
@@ -26,7 +39,12 @@ var lastStopsCtx = { nearby: [], gk: null };
 // When there's no usable location and no history, show a central hub rather
 // than an error (also what the emulator lands on, its GeoIP location being
 // outside the VVO area).
-var DEFAULT_STOP = { id: '33000028', name: 'Hauptbahnhof', easting: 4621731, northing: 5657519 };
+var DEFAULT_STOP = {
+  id: "33000028",
+  name: "Hauptbahnhof",
+  easting: 4621731,
+  northing: 5657519,
+};
 knownStops[DEFAULT_STOP.id] = DEFAULT_STOP;
 
 // Central stops offered when the stop list is opened without a usable
@@ -34,15 +52,25 @@ knownStops[DEFAULT_STOP.id] = DEFAULT_STOP;
 // there's nothing to measure from.
 var FALLBACK_STOPS = [
   DEFAULT_STOP,
-  { id: '33000013', name: 'Albertplatz', easting: 4622549, northing: 5660141 },
-  { id: '33000037', name: 'Postplatz', easting: 4621656, northing: 5658731 },
-  { id: '33000005', name: 'Pirnaischer Platz', easting: 4622394, northing: 5658597 },
-  { id: '33000742', name: 'Helmholtzstraße', easting: 4621087, northing: 5655922 },
+  { id: "33000013", name: "Albertplatz", easting: 4622549, northing: 5660141 },
+  { id: "33000037", name: "Postplatz", easting: 4621656, northing: 5658731 },
+  {
+    id: "33000005",
+    name: "Pirnaischer Platz",
+    easting: 4622394,
+    northing: 5658597,
+  },
+  {
+    id: "33000742",
+    name: "Helmholtzstraße",
+    easting: 4621087,
+    northing: 5655922,
+  },
 ];
 
 function loadFavorites() {
   try {
-    return JSON.parse(localStorage.getItem('favorites')) || [];
+    return JSON.parse(localStorage.getItem("favorites")) || [];
   } catch (e) {
     return [];
   }
@@ -50,19 +78,23 @@ function loadFavorites() {
 
 function saveFavorites(favs) {
   try {
-    localStorage.setItem('favorites', JSON.stringify(favs));
+    localStorage.setItem("favorites", JSON.stringify(favs));
   } catch (e) {}
 }
 
 function sendStops(nearby, gk) {
   lastStopsCtx = { nearby: nearby, gk: gk };
-  var merged = favorites.merge(loadFavorites(), nearby, gk);
-  merged.slice(0, 10).forEach(function (s) { knownStops[s.id] = s; });
-  send([protocol.stopsMessage(merged, 10)]);
+  var merged = merge(loadFavorites(), nearby, gk);
+  merged.slice(0, 10).forEach(function (s) {
+    knownStops[s.id] = s;
+  });
+  send([stopsMessage(merged, 10)]);
 }
 
 function sendFallbackStops() {
-  FALLBACK_STOPS.forEach(function (s) { knownStops[s.id] = s; });
+  FALLBACK_STOPS.forEach(function (s) {
+    knownStops[s.id] = s;
+  });
   sendStops(FALLBACK_STOPS, null);
 }
 
@@ -72,13 +104,20 @@ function pump() {
   var msg = queue.shift();
   Pebble.sendAppMessage(
     msg,
-    function () { sending = false; pump(); },
     function () {
-      // One retry, then drop the message rather than stalling the queue.
-      Pebble.sendAppMessage(msg, function () {}, function () {});
       sending = false;
       pump();
-    }
+    },
+    function () {
+      // One retry, then drop the message rather than stalling the queue.
+      Pebble.sendAppMessage(
+        msg,
+        function () {},
+        function () {},
+      );
+      sending = false;
+      pump();
+    },
   );
 }
 
@@ -88,12 +127,12 @@ function send(msgs) {
 }
 
 function sendError(err) {
-  send([protocol.errorMessage(err)]);
+  send([errorMessage(err)]);
 }
 
 function loadLastStop() {
   try {
-    return JSON.parse(localStorage.getItem('lastStop'));
+    return JSON.parse(localStorage.getItem("lastStop"));
   } catch (e) {
     return null;
   }
@@ -101,22 +140,22 @@ function loadLastStop() {
 
 function saveLastStop(stop) {
   try {
-    localStorage.setItem('lastStop', JSON.stringify(stop));
+    localStorage.setItem("lastStop", JSON.stringify(stop));
   } catch (e) {}
 }
 
 function sendDepartures(stopid) {
   // over-fetch: grouping by line+direction collapses many raw departures
-  http.postJson(dm.request(stopid, { limit: 60 }), function (err, json) {
+  postJson(request(stopid, { limit: 60 }), function (err, json) {
     if (err) return sendError(err);
     var board;
     try {
-      board = dm.parse(json);
+      board = parse(json);
     } catch (e) {
       return sendError(e);
     }
     lastBoard = { stopid: String(stopid), departures: board.departures };
-    send([protocol.boardMessage(board, stopid, 15)]);
+    send([boardMessage(board, stopid, 15)]);
 
     var previous = loadLastStop();
     var known = knownStops[stopid];
@@ -133,12 +172,12 @@ function sendDepartures(stopid) {
 }
 
 function sendNearby(gk) {
-  var url = pointfinder.nearbyUrlGk(gk);
-  http.getJson(url, function (err, json) {
+  var url = nearbyUrlGk(gk);
+  getJson(url, function (err, json) {
     if (err) return sendError(err);
     var stops;
     try {
-      stops = pointfinder.stops(pointfinder.parse(json));
+      stops = _stops(_parse(json));
     } catch (e) {
       return sendError(e);
     }
@@ -158,10 +197,12 @@ function getLocation(cb) {
     function (pos) {
       var lon = pos.coords.longitude;
       var lat = pos.coords.latitude;
-      cb(inServiceArea(lon, lat) ? gk4.wgs84ToGk4(lon, lat) : null);
+      cb(inServiceArea(lon, lat) ? wgs84ToGk4(lon, lat) : null);
     },
-    function () { cb(null); },
-    { timeout: 6000, maximumAge: 60000 }
+    function () {
+      cb(null);
+    },
+    { timeout: 6000, maximumAge: 60000 },
   );
 }
 
@@ -182,7 +223,7 @@ function smartEntry() {
 function toggleFavorite(stopid) {
   var stop = knownStops[stopid];
   if (!stop) return;
-  saveFavorites(favorites.toggle(loadFavorites(), stop));
+  saveFavorites(toggle(loadFavorites(), stop));
   sendStops(lastStopsCtx.nearby, lastStopsCtx.gk);
 }
 
@@ -200,8 +241,8 @@ var TRIP_MARGIN_MS = 90000;
 function sendTrip(ref) {
   var run = tripRuns[ref];
   if (!run) {
-    var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
-    if (!d) return sendError({ code: protocol.ERR.NO_TRIP });
+    var d = lastBoard && findDeparture(lastBoard.departures, ref);
+    if (!d) return sendError({ code: ERR.NO_TRIP });
     tripRuns = {}; // one followed trip at a time
     run = tripRuns[ref] = {
       tripid: d.id,
@@ -211,62 +252,66 @@ function sendTrip(ref) {
     };
   }
   // .NET time token reconstructed from millis; the API ignores the offset
-  var time = '/Date(' + (run.when - TRIP_MARGIN_MS) + '-0000)/';
-  http.postJson(trip.request(run.tripid, time, run.stopid), function (err, json) {
+  var time = "/Date(" + (run.when - TRIP_MARGIN_MS) + "-0000)/";
+  postJson(_request(run.tripid, time, run.stopid), function (err, json) {
     if (err) return sendError(err);
     var stops;
     try {
-      stops = trip.parse(json);
+      stops = __parse(json);
     } catch (e) {
       return sendError(e);
     }
-    if (protocol.markBoarding(stops, run.stopid, run.scheduled) < 0) {
+    if (markBoarding(stops, run.stopid, run.scheduled) < 0) {
       // wrong run answered (e.g. the previous one running very late);
       // the watch keeps its current view on refresh errors
-      return sendError({ code: protocol.ERR.NO_TRIP });
+      return sendError({ code: ERR.NO_TRIP });
     }
-    send([protocol.tripMessage(stops, 40)]);
+    send([tripMessage(stops, 40)]);
   });
 }
 
 // The Alloy runtime blocks watch-side write() until the phone answers its
 // ready message (key 15025). Announce on both pkjs ready and on request, so
 // the handshake survives either side launching first.
-var ALLOY_READY_KEY = '15025';
+var ALLOY_READY_KEY = "15025";
 
 function announceReady() {
   var msg = {};
   msg[ALLOY_READY_KEY] = 1;
-  Pebble.sendAppMessage(msg, function () {}, function () {});
+  Pebble.sendAppMessage(
+    msg,
+    function () {},
+    function () {},
+  );
 }
 
-Pebble.addEventListener('ready', function () {
+Pebble.addEventListener("ready", function () {
   announceReady();
 });
 
-Pebble.addEventListener('appmessage', function (e) {
+Pebble.addEventListener("appmessage", function (e) {
   var p = e.payload;
   if (p[ALLOY_READY_KEY] !== undefined) {
     announceReady();
     return;
   }
   switch (p.CMD) {
-    case protocol.CMD.GET_DEPARTURES:
+    case CMD.GET_DEPARTURES:
       sendDepartures(String(p.STOP_ID));
       break;
-    case protocol.CMD.GET_NEARBY:
+    case CMD.GET_NEARBY:
       getLocation(function (gk) {
         if (gk) sendNearby(gk);
         else sendFallbackStops();
       });
       break;
-    case protocol.CMD.INIT:
+    case CMD.INIT:
       smartEntry();
       break;
-    case protocol.CMD.GET_TRIP:
+    case CMD.GET_TRIP:
       sendTrip(String(p.TRIP_REF));
       break;
-    case protocol.CMD.TOGGLE_FAV:
+    case CMD.TOGGLE_FAV:
       toggleFavorite(String(p.STOP_ID));
       break;
   }

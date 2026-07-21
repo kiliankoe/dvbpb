@@ -26,20 +26,33 @@ function merge(favs, nearby, gk) {
     };
   });
   out.sort(function (a, b) {
-    return (a.distance == null ? Infinity : a.distance) - (b.distance == null ? Infinity : b.distance);
+    return (
+      (a.distance == null ? Infinity : a.distance) -
+      (b.distance == null ? Infinity : b.distance)
+    );
   });
-  return out.concat((nearby || []).filter(function (s) { return !favIds[s.id]; }));
+  return out.concat(
+    (nearby || []).filter(function (s) {
+      return !favIds[s.id];
+    }),
+  );
 }
 
 function toggle(favs, stop) {
-  var without = favs.filter(function (f) { return f.id !== stop.id; });
+  var without = favs.filter(function (f) {
+    return f.id !== stop.id;
+  });
   if (without.length < favs.length) return without;
-  return favs.concat([{
-    id: stop.id,
-    name: stop.name,
-    easting: stop.easting,
-    northing: stop.northing,
-  }]);
+  return favs.concat([
+    {
+      id: stop.id,
+      name: stop.name,
+      easting: stop.easting,
+      northing: stop.northing,
+    },
+  ]);
 }
 
-module.exports = { merge: merge, toggle: toggle, distance: distance };
+export const merge = merge;
+export const toggle = toggle;
+export const distance = distance;

@@ -1,33 +1,44 @@
-import { layout, rowInset, circleInset, listRows, nowSeconds, clockText, CLOCK_AFTER_MINUTES, drawHeader, drawCentered, fitText } from "chrome";
-import { POS } from "transport";
+import {
+  circleInset,
+  CLOCK_AFTER_MINUTES,
+  clockText,
+  drawCentered,
+  drawHeader,
+  fitText,
+  layout,
+  listRows,
+  nowSeconds,
+  rowInset,
+} from "chrome";
 import S from "strings";
+import { POS } from "transport";
 
 // Rounded up: a stop 30 s out reads "1'"; once the time passes, the caller
 // drops the ETA entirely — the colored string marks reached stops.
 function etaText(when) {
-	const mins = Math.ceil((when - nowSeconds()) / 60);
-	if (mins > CLOCK_AFTER_MINUTES) return clockText(when);
-	return mins + "'";
+  const mins = Math.ceil((when - nowSeconds()) / 60);
+  if (mins > CLOCK_AFTER_MINUTES) return clockText(when);
+  return mins + "'";
 }
 
 // The string hugs the display's left edge: straight on rect screens, an arc
 // parallel to the bezel on round ones. Poco has no line primitive, so the
 // curve is scanlines grouped into thin rectangles wherever x is constant.
 function stringX(y) {
-	return layout.inset + circleInset(y, y) + 8;
+  return layout.inset + circleInset(y, y) + 8;
 }
 
 function drawString(r, color, y0, y1) {
-	let ys = y0;
-	let x = stringX(y0);
-	for (let y = y0 + 1; y < y1; y++) {
-		const nx = stringX(y);
-		if (nx === x) continue;
-		r.fillRectangle(color, x - 1, ys, 2, y - ys);
-		ys = y;
-		x = nx;
-	}
-	r.fillRectangle(color, x - 1, ys, 2, y1 - ys);
+  let ys = y0;
+  let x = stringX(y0);
+  for (let y = y0 + 1; y < y1; y++) {
+    const nx = stringX(y);
+    if (nx === x) continue;
+    r.fillRectangle(color, x - 1, ys, 2, y - ys);
+    ys = y;
+    x = nx;
+  }
+  r.fillRectangle(color, x - 1, ys, 2, y1 - ys);
 }
 
 // Perlschnur of the selected trip: the stop sequence as a timeline, colored
@@ -35,172 +46,206 @@ function drawString(r, color, y0, y1) {
 // stop whose departure time has passed — the API has no explicit vehicle
 // position). The requested stop is the inverted row.
 export default class TripScreen {
-	constructor(paint) {
-		this.p = paint;
-		this.visible = false;
-		this.ref = null;
-		this.stops = null;
-		this.error = null;
-		this.scroll = 0;
-		this.autoScroll = true;
-	}
+  constructor(paint) {
+    this.p = paint;
+    this.visible = false;
+    this.ref = null;
+    this.stops = null;
+    this.error = null;
+    this.scroll = 0;
+    this.autoScroll = true;
+  }
 
-	reset(sel) {
-		this.ref = sel;
-		this.stops = null;
-		this.error = null;
-		this.scroll = 0;
-		this.autoScroll = true;
-	}
+  reset(sel) {
+    this.ref = sel;
+    this.stops = null;
+    this.error = null;
+    this.scroll = 0;
+    this.autoScroll = true;
+  }
 
-	setTrip(stops) {
-		this.stops = stops;
-		this.error = null;
-		if (this.autoScroll) this.followVehicle();
-		this.draw();
-	}
+  setTrip(stops) {
+    this.stops = stops;
+    this.error = null;
+    if (this.autoScroll) this.followVehicle();
+    this.draw();
+  }
 
-	// once the vehicle reached the terminus there's nothing left to refresh —
-	// and a finished run's query anchor would drift to the line's next run
-	finished() {
-		return !!this.stops && this.lastPassed() >= this.stops.length - 1;
-	}
+  // once the vehicle reached the terminus there's nothing left to refresh —
+  // and a finished run's query anchor would drift to the line's next run
+  finished() {
+    return !!this.stops && this.lastPassed() >= this.stops.length - 1;
+  }
 
-	// index of the last stop the vehicle already departed
-	lastPassed() {
-		const now = nowSeconds();
-		let passed = -1;
-		this.stops.forEach((s, i) => {
-			if (s.when <= now) passed = i;
-		});
-		return passed;
-	}
+  // index of the last stop the vehicle already departed
+  lastPassed() {
+    const now = nowSeconds();
+    let passed = -1;
+    this.stops.forEach((s, i) => {
+      if (s.when <= now) passed = i;
+    });
+    return passed;
+  }
 
-	// Anchor the boarding stop low in view with the approaching vehicle
-	// above it; while the vehicle is further out (or already past), follow
-	// the vehicle instead so the progress stays on screen.
-	followVehicle() {
-		const rows = listRows();
-		const passed = this.lastPassed();
-		const own = this.stops.findIndex((s) => s.pos === POS.CURRENT);
-		let s = own >= 0 ? own - (rows - 2) : 0;
-		s = Math.max(s, passed - (rows - 2));
-		if (passed >= 0) s = Math.min(s, passed);
-		this.scroll = Math.max(0, Math.min(s, this.stops.length - rows));
-	}
+  // Anchor the boarding stop low in view with the approaching vehicle
+  // above it; while the vehicle is further out (or already past), follow
+  // the vehicle instead so the progress stays on screen.
+  followVehicle() {
+    const rows = listRows();
+    const passed = this.lastPassed();
+    const own = this.stops.findIndex((s) => s.pos === POS.CURRENT);
+    let s = own >= 0 ? own - (rows - 2) : 0;
+    s = Math.max(s, passed - (rows - 2));
+    if (passed >= 0) s = Math.min(s, passed);
+    this.scroll = Math.max(0, Math.min(s, this.stops.length - rows));
+  }
 
-	setError(reason) {
-		if (!this.stops) this.error = reason;
-		this.draw();
-	}
+  setError(reason) {
+    if (!this.stops) this.error = reason;
+    this.draw();
+  }
 
-	onButton(which) {
-		if (!this.stops) return;
-		const max = Math.max(0, this.stops.length - listRows());
-		if (which === "down") this.scroll = Math.min(max, this.scroll + 1);
-		else if (which === "up") this.scroll = Math.max(0, this.scroll - 1);
-		else return;
-		// a refresh shouldn't yank the view back while the user is exploring
-		this.autoScroll = false;
-		this.draw();
-	}
+  onButton(which) {
+    if (!this.stops) return;
+    const max = Math.max(0, this.stops.length - listRows());
+    if (which === "down") this.scroll = Math.min(max, this.scroll + 1);
+    else if (which === "up") this.scroll = Math.max(0, this.scroll - 1);
+    else return;
+    // a refresh shouldn't yank the view back while the user is exploring
+    this.autoScroll = false;
+    this.draw();
+  }
 
-	tick() {
-		this.draw();
-	}
+  tick() {
+    this.draw();
+  }
 
-	draw() {
-		if (!this.visible) return;
-		const p = this.p;
-		const r = p.render;
-		const mot = this.ref ? p.motColors[this.ref.mot] || p.motColors[0] : p.c.fg;
-		r.begin();
-		r.fillRectangle(p.c.bg, 0, 0, layout.width, layout.height);
-		drawHeader(p, this.ref ? this.ref.line + "  " + this.ref.direction : S.trip,
-			null, mot, p.c.badgeText);
+  draw() {
+    if (!this.visible) return;
+    const p = this.p;
+    const r = p.render;
+    const mot = this.ref ? p.motColors[this.ref.mot] || p.motColors[0] : p.c.fg;
+    r.begin();
+    r.fillRectangle(p.c.bg, 0, 0, layout.width, layout.height);
+    drawHeader(
+      p,
+      this.ref ? this.ref.line + "  " + this.ref.direction : S.trip,
+      null,
+      mot,
+      p.c.badgeText,
+    );
 
-		const top = layout.headerHeight + 2;
-		if (this.error) {
-			drawCentered(p, this.error, p.fontSmall, p.c.muted, top + 20);
-		} else if (!this.stops) {
-			drawCentered(p, S.loading, p.font, p.c.muted, top + 20);
-		} else {
-			const now = nowSeconds();
-			const passed = this.lastPassed();
+    const top = layout.headerHeight + 2;
+    if (this.error) {
+      drawCentered(p, this.error, p.fontSmall, p.c.muted, top + 20);
+    } else if (!this.stops) {
+      drawCentered(p, S.loading, p.font, p.c.muted, top + 20);
+    } else {
+      const now = nowSeconds();
+      const passed = this.lastPassed();
 
-			let y = top;
-			for (let i = this.scroll; i < this.stops.length; i++) {
-				const inset = rowInset(y);
-				if (inset < 0) break;
-				const stop = this.stops[i];
-				// the boarding stop gets a band in the line's color — a white
-				// inversion would read as a cursor, which this list has none of
-				const own = stop.pos === POS.CURRENT;
-				const rowBg = own ? mot : p.c.bg;
-				if (own) r.fillRectangle(rowBg, 0, y, layout.width, layout.rowHeight);
-				// the line's color turns white on the own row's colored band
-				const motOn = own ? p.c.badgeText : mot;
-				const cy = y + (layout.rowHeight >> 1);
-				const dotX = stringX(cy);
-				// timeline: two half-segments per row, colored where the
-				// vehicle has already been. Only the run's true first and last
-				// stop terminate the string — a scrolled-off neighbor still
-				// gets its connecting stub. The stubs reach 4 px into the
-				// neighboring rows, so each piece picks the white variant by
-				// the band it lands on, not by the row that draws it.
-				const seg = (y0, y1, isPassed, onBand) => {
-					if (y1 <= y0) return;
-					drawString(r, isPassed ? (onBand ? p.c.badgeText : mot) : p.c.muted, y0, y1);
-				};
-				const prevOwn = i > 0 && this.stops[i - 1].pos === POS.CURRENT;
-				const nextOwn = i + 1 < this.stops.length && this.stops[i + 1].pos === POS.CURRENT;
-				const yb = y + layout.rowHeight;
-				if (i > 0) {
-					const aPassed = i <= passed;
-					// stay off the header on the first visible row
-					if (i !== this.scroll) seg(y - 4, y, aPassed, prevOwn);
-					seg(y, cy, aPassed, own);
-				}
-				if (i < this.stops.length - 1) {
-					const bPassed = i + 1 <= passed;
-					seg(cy, yb, bPassed, own);
-					seg(yb, cy + (layout.rowHeight >> 1) + 4, bPassed, nextOwn);
-				}
-				if (i <= passed) {
-					// filled up to the vehicle, which gets the biggest dot
-					const d = i === passed ? 6 : 4;
-					r.fillRectangle(motOn, dotX - d, cy - d, d * 2, d * 2);
-				} else {
-					// hollow ring for stops still ahead
-					r.fillRectangle(own ? p.c.badgeText : p.c.muted, dotX - 4, cy - 4, 8, 8);
-					r.fillRectangle(rowBg, dotX - 2, cy - 2, 4, 4);
-				}
+      let y = top;
+      for (let i = this.scroll; i < this.stops.length; i++) {
+        const inset = rowInset(y);
+        if (inset < 0) break;
+        const stop = this.stops[i];
+        // the boarding stop gets a band in the line's color — a white
+        // inversion would read as a cursor, which this list has none of
+        const own = stop.pos === POS.CURRENT;
+        const rowBg = own ? mot : p.c.bg;
+        if (own) r.fillRectangle(rowBg, 0, y, layout.width, layout.rowHeight);
+        // the line's color turns white on the own row's colored band
+        const motOn = own ? p.c.badgeText : mot;
+        const cy = y + (layout.rowHeight >> 1);
+        const dotX = stringX(cy);
+        // timeline: two half-segments per row, colored where the
+        // vehicle has already been. Only the run's true first and last
+        // stop terminate the string — a scrolled-off neighbor still
+        // gets its connecting stub. The stubs reach 4 px into the
+        // neighboring rows, so each piece picks the white variant by
+        // the band it lands on, not by the row that draws it.
+        const seg = (y0, y1, isPassed, onBand) => {
+          if (y1 <= y0) return;
+          drawString(
+            r,
+            isPassed ? (onBand ? p.c.badgeText : mot) : p.c.muted,
+            y0,
+            y1,
+          );
+        };
+        const prevOwn = i > 0 && this.stops[i - 1].pos === POS.CURRENT;
+        const nextOwn =
+          i + 1 < this.stops.length && this.stops[i + 1].pos === POS.CURRENT;
+        const yb = y + layout.rowHeight;
+        if (i > 0) {
+          const aPassed = i <= passed;
+          // stay off the header on the first visible row
+          if (i !== this.scroll) seg(y - 4, y, aPassed, prevOwn);
+          seg(y, cy, aPassed, own);
+        }
+        if (i < this.stops.length - 1) {
+          const bPassed = i + 1 <= passed;
+          seg(cy, yb, bPassed, own);
+          seg(yb, cy + (layout.rowHeight >> 1) + 4, bPassed, nextOwn);
+        }
+        if (i <= passed) {
+          // filled up to the vehicle, which gets the biggest dot
+          const d = i === passed ? 6 : 4;
+          r.fillRectangle(motOn, dotX - d, cy - d, d * 2, d * 2);
+        } else {
+          // hollow ring for stops still ahead
+          r.fillRectangle(
+            own ? p.c.badgeText : p.c.muted,
+            dotX - 4,
+            cy - 4,
+            8,
+            8,
+          );
+          r.fillRectangle(rowBg, dotX - 2, cy - 2, 4, 4);
+        }
 
-				// stops the vehicle already reached show no time — the colored
-				// string and the filled dots mark them
-				const eta = stop.cancelled ? "X" : stop.when <= now ? null : etaText(stop.when);
-				let etaX = layout.width - inset;
-				if (eta) {
-					const etaFont = own ? p.fontBold : p.fontSmall;
-					const etaW = r.getTextWidth(eta, etaFont);
-					etaX -= etaW;
-					r.drawText(eta, etaFont, own ? p.c.badgeText : stop.cancelled ? p.c.cancelled : p.c.muted,
-						etaX, y + (own ? 4 : 6));
-				}
+        // stops the vehicle already reached show no time — the colored
+        // string and the filled dots mark them
+        const eta = stop.cancelled
+          ? "X"
+          : stop.when <= now
+            ? null
+            : etaText(stop.when);
+        let etaX = layout.width - inset;
+        if (eta) {
+          const etaFont = own ? p.fontBold : p.fontSmall;
+          const etaW = r.getTextWidth(eta, etaFont);
+          etaX -= etaW;
+          r.drawText(
+            eta,
+            etaFont,
+            own ? p.c.badgeText : stop.cancelled ? p.c.cancelled : p.c.muted,
+            etaX,
+            y + (own ? 4 : 6),
+          );
+        }
 
-				const nameColor = own ? p.c.badgeText
-					: stop.cancelled ? p.c.cancelled
-					: i < passed ? p.c.muted
-					: p.c.fg;
-				const nameFont = own ? p.fontBold : p.font;
-				// the dot sits at the row-center inset; the name spans the whole
-				// row height, so on steep arc rows it needs the row's full inset
-				const nameX = Math.max(dotX + 12, inset + 8);
-				r.drawText(fitText(r, stop.name, nameFont, etaX - 8 - nameX),
-					nameFont, nameColor, nameX, y + 2);
-				y += layout.rowHeight;
-			}
-		}
-		r.end();
-	}
+        const nameColor = own
+          ? p.c.badgeText
+          : stop.cancelled
+            ? p.c.cancelled
+            : i < passed
+              ? p.c.muted
+              : p.c.fg;
+        const nameFont = own ? p.fontBold : p.font;
+        // the dot sits at the row-center inset; the name spans the whole
+        // row height, so on steep arc rows it needs the row's full inset
+        const nameX = Math.max(dotX + 12, inset + 8);
+        r.drawText(
+          fitText(r, stop.name, nameFont, etaX - 8 - nameX),
+          nameFont,
+          nameColor,
+          nameX,
+          y + 2,
+        );
+        y += layout.rowHeight;
+      }
+    }
+    r.end();
+  }
 }
