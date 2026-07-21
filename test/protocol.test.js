@@ -115,6 +115,25 @@ test('stopsMessage marks favourites', () => {
   assert.deepEqual(msg.ROWS.split(protocol.US), ['1', 'Albertplatz', '50', '1']);
 });
 
+test('boardMessage strips the Dresden prefix from directions', () => {
+  const dep = (direction) => ({
+    id: '1', line: 'S2', direction, mot: 'SuburbanRailway',
+    scheduled: 60000, realtime: null, when: 60000,
+    delayMinutes: 0, cancelled: false, occupancy: null,
+  });
+  const board = { stop: 'Flughafen', place: 'Dresden', departures: [dep('Dresden Hauptbahnhof'), dep('DD Hbf'), dep('Pirna Bahnhof')] };
+  const rows = protocol.boardMessage(board, '33000028', 5).ROWS
+    .split(protocol.RS).map((r) => r.split(protocol.US));
+  const directions = rows.map((f) => f[1]).sort();
+  assert.deepEqual(directions, ['Hauptbahnhof', 'Hbf', 'Pirna Bahnhof']);
+});
+
+test('findDeparture matches a ref built from a stripped direction', () => {
+  const deps = [{ line: 'S2', direction: 'Dresden Hauptbahnhof', when: 1990000, mot: 'SuburbanRailway' }];
+  const ref = ['S2', 'Hauptbahnhof', '1990'].join(protocol.US);
+  assert.equal(protocol.findDeparture(deps, ref), deps[0]);
+});
+
 test('findDeparture matches a wire-truncated ref, picking the nearest time', () => {
   const dep = (when, direction) => ({
     line: '3', direction: direction || 'Wilder Mann', when, mot: 'Tram',

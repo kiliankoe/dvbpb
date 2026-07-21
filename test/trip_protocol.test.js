@@ -14,24 +14,36 @@ test('tripMessage sends the whole run, start to terminus', () => {
   assert.equal(msg.MSG_TYPE, protocol.MSG.TRIP);
   const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
   assert.equal(msg.TOTAL, 23);
-  assert.equal(rows[0][0], 'Wilsdruff Markt');
+  assert.equal(rows[0][0], 'Wilsdruff Markt'); // out-of-town stops keep their place
   assert.equal(rows[0][2], String(protocol.POS.PREVIOUS));
-  assert.equal(rows[21][0], 'Dresden Hauptbahnhof'); // exactly 20 chars, no truncation
+  assert.equal(rows[21][0], 'Hauptbahnhof'); // the Dresden prefix is stripped
   assert.equal(rows[21][2], String(protocol.POS.CURRENT));
   // current stop realtime 1784540820000 -> epoch seconds
   assert.equal(rows[21][1], '1784540820');
   assert.equal(rows[22][2], String(protocol.POS.UPCOMING));
 });
 
+test('tripMessage strips the home-city prefix from stop names', () => {
+  const stops = [
+    { name: 'Dresden Ammonstraße / Budapester Straße', when: 60000, position: 'Current', cancelled: false },
+    { name: 'DD Anton-/Leipziger Straße', when: 120000, position: 'Next', cancelled: false },
+    { name: 'Kesselsdorf Straße des Friedens', when: 180000, position: 'Next', cancelled: false },
+  ];
+  const msg = protocol.tripMessage(stops, 40);
+  const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
+  assert.equal(rows[0][0], 'Ammonstraße / Budapester Straße');
+  assert.equal(rows[1][0], 'Anton-/Leipziger Straße');
+  assert.equal(rows[2][0], 'Kesselsdorf Straße des Friedens');
+});
+
 test('tripMessage only trims names too long for any row', () => {
   const stops = [
-    // the longest real-world VVO stop name, 39 chars
-    { name: 'Dresden Ammonstraße / Budapester Straße', when: 60000, position: 'Current', cancelled: false },
+    { name: 'X'.repeat(40), when: 60000, position: 'Current', cancelled: false },
     { name: 'X'.repeat(45), when: 120000, position: 'Next', cancelled: false },
   ];
   const msg = protocol.tripMessage(stops, 40);
   const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
-  assert.equal(rows[0][0], 'Dresden Ammonstraße / Budapester Straße');
+  assert.equal(rows[0][0], 'X'.repeat(40));
   assert.equal(rows[1][0], 'X'.repeat(39) + '…');
 });
 
@@ -50,7 +62,7 @@ test('tripMessage trims the oldest history first when the run exceeds the limit'
   const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
   assert.equal(msg.TOTAL, 5);
   // last five stops: 18..22, with the requested stop at window index 3
-  assert.ok(rows[0][0].startsWith('Dresden Bernhardstr'));
+  assert.ok(rows[0][0].startsWith('Bernhardstr'));
   assert.equal(rows[3][2], String(protocol.POS.CURRENT));
 });
 

@@ -71,6 +71,12 @@ function truncate(s, max) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
 
+// An app for Dresden doesn't need to say "Dresden" on every stop; other
+// places keep their prefix — being out of town is worth knowing.
+function stripCity(s) {
+  return (s || '').replace(/^(Dresden|DD) /, '');
+}
+
 // Departures that share line and direction collapse into one board row with
 // a list of upcoming times.
 function groupDepartures(departures, maxTimes) {
@@ -106,7 +112,7 @@ function boardMessage(board, stopid, limit) {
     });
     return [
       truncate(g.line, MAX_LINE_LENGTH),
-      truncate(g.direction, MAX_DIRECTION_LENGTH),
+      truncate(stripCity(g.direction), MAX_DIRECTION_LENGTH),
       motCode(g.mot),
       times.join(TS),
     ].join(US);
@@ -149,7 +155,7 @@ function tripMessage(stops, limit) {
     if (s.cancelled) flags |= FLAG.CANCELLED;
     return [
       // wire-size guard only; the watch fits names to the actual row width
-      truncate(s.name, 40),
+      truncate(stripCity(s.name), 40),
       Math.round(s.when / 1000),
       pos,
       flags,
@@ -175,7 +181,8 @@ function findDeparture(departures, ref) {
   var bestDiff = Infinity;
   departures.forEach(function (d) {
     if (truncate(d.line, MAX_LINE_LENGTH) !== line) return;
-    if (truncate(d.direction, MAX_DIRECTION_LENGTH) !== direction) return;
+    // the ref's direction went through the same strip+truncate on its way out
+    if (truncate(stripCity(d.direction), MAX_DIRECTION_LENGTH) !== direction) return;
     var diff = Math.abs(d.when - when);
     if (diff < bestDiff) {
       bestDiff = diff;
