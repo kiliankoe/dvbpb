@@ -30,7 +30,7 @@ export default class StopsScreen {
   setStops(stops, total) {
     // a favourite toggle re-sends the list reordered; keep the cursor on
     // the stop it was on
-    const prev = this.stops && this.stops[this.cursor];
+    const prev = this.stops?.[this.cursor];
     this.stops = stops;
     this.total = total;
     this.error = null;
@@ -47,7 +47,7 @@ export default class StopsScreen {
   }
 
   onButton(which) {
-    if (!this.stops || !this.stops.length) return;
+    if (!this.stops?.length) return;
     if (which === "select") {
       const stop = this.stops[this.cursor];
       if (stop) this.onSelect(stop);

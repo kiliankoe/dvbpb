@@ -58,10 +58,11 @@ export default {
     const numW = r.getTextWidth(num, p.fontFocus);
     const sufW = suffix ? r.getTextWidth(suffix, p.fontBold) : 0;
     const total = badgeW + 12 + numW + (suffix ? 4 + sufW : 0);
-    let x = (layout.width - total) >> 1;
+    const x = (layout.width - total) >> 1;
 
-    const badgeBg =
-      t0 && t0.cancelled ? p.c.muted : p.motColors[row.mot] || p.motColors[0];
+    const badgeBg = t0?.cancelled
+      ? p.c.muted
+      : p.motColors[row.mot] || p.motColors[0];
     r.fillRectangle(badgeBg, x, y, badgeW, badgeH);
     r.drawText(
       row.line,
@@ -72,10 +73,13 @@ export default {
     );
 
     const numX = x + badgeW + 12;
-    const numColor =
-      t0 && t0.cancelled ? p.c.muted : t0 && t0.delayed ? p.c.delay : p.c.fg;
+    const numColor = t0?.cancelled
+      ? p.c.muted
+      : t0?.delayed
+        ? p.c.delay
+        : p.c.fg;
     r.drawText(num, p.fontFocus, numColor, numX, y + ((badgeH - 46) >> 1));
-    if (t0 && t0.cancelled)
+    if (t0?.cancelled)
       r.fillRectangle(numColor, numX - 2, y + (badgeH >> 1) - 1, numW + 4, 3);
     // the unit hugs the number's baseline
     if (suffix)

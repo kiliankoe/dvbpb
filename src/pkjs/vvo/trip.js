@@ -1,5 +1,5 @@
-import { assertOk } from "./assertOk";
-import { parseDate } from "./dates";
+var assertOk = require("./assertOk").assertOk;
+var dates = require("./dates");
 
 function request(tripid, time, stopid) {
   return {
@@ -14,8 +14,8 @@ function request(tripid, time, stopid) {
 }
 
 function parseStop(s) {
-  var scheduled = parseDate(s.Time);
-  var realtime = parseDate(s.RealTime);
+  var scheduled = dates.parseDate(s.Time);
+  var realtime = dates.parseDate(s.RealTime);
   return {
     id: s.Id,
     name: s.Name,
@@ -37,5 +37,7 @@ function parse(json) {
   return (json.Stops || []).map(parseStop);
 }
 
-export const request = request;
-export const parse = parse;
+module.exports = {
+  parse: parse,
+  request: request,
+};

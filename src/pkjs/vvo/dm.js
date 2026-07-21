@@ -1,4 +1,5 @@
-import { parseDate } from "./dates";
+var assertOk = require("./assertOk").assertOk;
+var dates = require("./dates");
 
 var BASE = "https://webapi.vvo-online.de";
 
@@ -15,8 +16,8 @@ function request(stopid, opts) {
 }
 
 function parseDeparture(d) {
-  var scheduled = parseDate(d.ScheduledTime);
-  var realtime = parseDate(d.RealTime);
+  var scheduled = dates.parseDate(d.ScheduledTime);
+  var realtime = dates.parseDate(d.RealTime);
   var delayMinutes =
     realtime !== null && scheduled !== null
       ? Math.round((realtime - scheduled) / 60000)
@@ -43,10 +44,12 @@ function parse(json) {
   return {
     stop: json.Name,
     place: json.Place,
-    expires: parseDate(json.ExpirationTime),
+    expires: dates.parseDate(json.ExpirationTime),
     departures: (json.Departures || []).map(parseDeparture),
   };
 }
 
-export const request = request;
-export const parse = parse;
+module.exports = {
+  parse: parse,
+  request: request,
+};

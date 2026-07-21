@@ -4,9 +4,11 @@ function assertOk(json) {
     throw new Error(
       "VVO " +
         (status.Code || "unknown error") +
-        (status.Message ? ": " + status.Message : ""),
+        (status.Message ? ": " + status.Message : "")
     );
   }
 }
 
-export const assertOk = assertOk;
+module.exports = {
+  assertOk: assertOk,
+};

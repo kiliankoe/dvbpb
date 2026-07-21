@@ -34,7 +34,7 @@ function merge(favs, nearby, gk) {
   return out.concat(
     (nearby || []).filter(function (s) {
       return !favIds[s.id];
-    }),
+    })
   );
 }
 
@@ -53,6 +53,8 @@ function toggle(favs, stop) {
   ]);
 }
 
-export const merge = merge;
-export const toggle = toggle;
-export const distance = distance;
+module.exports = {
+  distance: distance,
+  merge: merge,
+  toggle: toggle,
+};

@@ -70,7 +70,7 @@ export default class DeparturesScreen {
   }
 
   get selectedRow() {
-    const raw = this.board && this.board.rows[this.cursor];
+    const raw = this.board?.rows[this.cursor];
     return raw ? parseRow(raw) : null;
   }
 
@@ -106,7 +106,7 @@ export default class DeparturesScreen {
       this.draw();
       return;
     }
-    if (!this.board || !this.board.rows.length) return;
+    if (!this.board?.rows.length) return;
     if (which === "select") {
       const sel = this.design.selected(this);
       if (sel) this.onSelect?.(sel);

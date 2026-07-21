@@ -4,7 +4,7 @@
 var DATE_RE = /^\/Date\((\d+)(?:[+-]\d{4})?\)\/$/;
 
 function parseDate(value) {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== "string") return null;
   var m = DATE_RE.exec(value);
   return m ? parseInt(m[1], 10) : null;
 }
@@ -15,4 +15,7 @@ function minutesUntil(millis, now) {
   return Math.floor(diff / 60000);
 }
 
-module.exports = { parseDate: parseDate, minutesUntil: minutesUntil };
+module.exports = {
+  minutesUntil: minutesUntil,
+  parseDate: parseDate,
+};

@@ -1,7 +1,7 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
+const test = require("node:test");
+const assert = require("node:assert/strict");
 
-const { wgs84ToGk4, gk4ToWgs84 } = require('../src/pkjs/vvo/gk4');
+const { wgs84ToGk4, gk4ToWgs84 } = require("../src/pkjs/vvo/gk4");
 
 // Reference values from PROJ cs2cs, EPSG:4326 <-> EPSG:31468.
 const PAIRS = [
@@ -12,15 +12,21 @@ const PAIRS = [
   { lon: 13.7334883, lat: 51.0508402, easting: 4621656, northing: 5658731 },
 ];
 
-test('wgs84ToGk4 matches PROJ within 1 m', () => {
+test("wgs84ToGk4 matches PROJ within 1 m", () => {
   for (const p of PAIRS) {
     const { easting, northing } = wgs84ToGk4(p.lon, p.lat);
-    assert.ok(Math.abs(easting - p.easting) < 1, `easting ${easting} vs ${p.easting}`);
-    assert.ok(Math.abs(northing - p.northing) < 1, `northing ${northing} vs ${p.northing}`);
+    assert.ok(
+      Math.abs(easting - p.easting) < 1,
+      `easting ${easting} vs ${p.easting}`,
+    );
+    assert.ok(
+      Math.abs(northing - p.northing) < 1,
+      `northing ${northing} vs ${p.northing}`,
+    );
   }
 });
 
-test('gk4ToWgs84 matches PROJ within ~1 m', () => {
+test("gk4ToWgs84 matches PROJ within ~1 m", () => {
   for (const p of PAIRS) {
     const { lon, lat } = gk4ToWgs84(p.easting, p.northing);
     assert.ok(Math.abs(lon - p.lon) < 1.5e-5, `lon ${lon} vs ${p.lon}`);
@@ -28,7 +34,7 @@ test('gk4ToWgs84 matches PROJ within ~1 m', () => {
   }
 });
 
-test('round trip is stable within ~10 cm', () => {
+test("round trip is stable within ~10 cm", () => {
   // The Helmert inverse negates the forward parameters, which is a cm-level
   // approximation — plenty for stop distances.
   const { easting, northing } = wgs84ToGk4(13.7331, 51.0503);

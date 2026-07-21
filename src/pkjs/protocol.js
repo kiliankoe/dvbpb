@@ -233,20 +233,22 @@ function errorMessage(err) {
   return { MSG_TYPE: MSG.ERROR, ERROR: (err && err.code) || ERR.SERVER };
 }
 
-export const MSG = MSG;
-export const CMD = CMD;
-export const FLAG = FLAG;
-export const ERR = ERR;
-export const MAX_DIRECTION_LENGTH = MAX_DIRECTION_LENGTH;
-export const POS = POS;
-export const RS = RS;
-export const US = US;
-export const TS = TS;
-export const motCode = motCode;
-export const groupDepartures = groupDepartures;
-export const boardMessage = boardMessage;
-export const stopsMessage = stopsMessage;
-export const tripMessage = tripMessage;
-export const markBoarding = markBoarding;
-export const findDeparture = findDeparture;
-export const errorMessage = errorMessage;
+module.exports = {
+  boardMessage: boardMessage,
+  CMD: CMD,
+  ERR: ERR,
+  errorMessage: errorMessage,
+  FLAG: FLAG,
+  findDeparture: findDeparture,
+  groupDepartures: groupDepartures,
+  MAX_DIRECTION_LENGTH: MAX_DIRECTION_LENGTH,
+  MSG: MSG,
+  markBoarding: markBoarding,
+  motCode: motCode,
+  POS: POS,
+  RS: RS,
+  stopsMessage: stopsMessage,
+  TS: TS,
+  tripMessage: tripMessage,
+  US: US,
+};

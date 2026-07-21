@@ -28,6 +28,7 @@
               uv
               nodejs
               pnpm
+              biome
               libpng
               pkg-config
             ];

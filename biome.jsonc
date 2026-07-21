@@ -1,0 +1,47 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.4/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  // Fixtures are verbatim API captures and package.json is rewritten by the
+  // package manager in its own style; neither is ours to reformat.
+  "files": {
+    "includes": ["**", "!flake.lock", "!package.json", "!test/fixtures"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 80
+  },
+  // Host objects: Pebble is the phone's PebbleKit JS bridge, device and watch
+  // come from the Moddable XS runtime on the watch itself.
+  "javascript": { "globals": ["Pebble", "device", "watch"] },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      // An import the ESM conversion dropped still bundles fine and only
+      // blows up at runtime, which is worth maintaining a globals list for.
+      "correctness": { "noUndeclaredVariables": "error" },
+      // Both runtimes are memory-tight and the code concatenates on purpose.
+      "style": { "useTemplate": "off" }
+    }
+  },
+  "overrides": [
+    {
+      // src/pkjs runs on the phone's PebbleKit JS engine (ES5) and is bundled
+      // by the Pebble SDK's own webpack/acorn, which is just as old. Anything
+      // newer than ES5 either fails to bundle — trailing commas in call
+      // arguments already broke `pebble build` once — or dies on the phone.
+      "includes": ["src/pkjs/**"],
+      "javascript": { "formatter": { "trailingCommas": "es5" } },
+      "linter": {
+        "rules": {
+          "complexity": {
+            "useArrowFunction": "off",
+            "useOptionalChain": "off"
+          },
+          "correctness": { "noInnerDeclarations": "off" },
+          "style": { "useExponentiationOperator": "off" }
+        }
+      }
+    }
+  ]
+}

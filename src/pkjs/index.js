@@ -1,23 +1,10 @@
-import { merge, toggle } from "./favorites";
-import { getJson, postJson } from "./http";
-import {
-  boardMessage,
-  CMD,
-  ERR,
-  errorMessage,
-  findDeparture,
-  markBoarding,
-  stopsMessage,
-  tripMessage,
-} from "./protocol";
-import { parse, request } from "./vvo/dm";
-import { wgs84ToGk4 } from "./vvo/gk4";
-import {
-  parse as _parse,
-  stops as _stops,
-  nearbyUrlGk,
-} from "./vvo/pointfinder";
-import { parse as __parse, request as _request } from "./vvo/trip";
+var favorites = require("./favorites");
+var http = require("./http");
+var protocol = require("./protocol");
+var dm = require("./vvo/dm");
+var gk4 = require("./vvo/gk4");
+var pointfinder = require("./vvo/pointfinder");
+var trip = require("./vvo/trip");
 
 // One message in flight at a time; AppMessage has no queue on the phone side.
 var queue = [];
@@ -71,7 +58,7 @@ var FALLBACK_STOPS = [
 function loadFavorites() {
   try {
     return JSON.parse(localStorage.getItem("favorites")) || [];
-  } catch (e) {
+  } catch (_e) {
     return [];
   }
 }
@@ -79,16 +66,16 @@ function loadFavorites() {
 function saveFavorites(favs) {
   try {
     localStorage.setItem("favorites", JSON.stringify(favs));
-  } catch (e) {}
+  } catch (_e) {}
 }
 
 function sendStops(nearby, gk) {
   lastStopsCtx = { nearby: nearby, gk: gk };
-  var merged = merge(loadFavorites(), nearby, gk);
+  var merged = favorites.merge(loadFavorites(), nearby, gk);
   merged.slice(0, 10).forEach(function (s) {
     knownStops[s.id] = s;
   });
-  send([stopsMessage(merged, 10)]);
+  send([protocol.stopsMessage(merged, 10)]);
 }
 
 function sendFallbackStops() {
@@ -113,11 +100,11 @@ function pump() {
       Pebble.sendAppMessage(
         msg,
         function () {},
-        function () {},
+        function () {}
       );
       sending = false;
       pump();
-    },
+    }
   );
 }
 
@@ -127,13 +114,13 @@ function send(msgs) {
 }
 
 function sendError(err) {
-  send([errorMessage(err)]);
+  send([protocol.errorMessage(err)]);
 }
 
 function loadLastStop() {
   try {
     return JSON.parse(localStorage.getItem("lastStop"));
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -141,21 +128,21 @@ function loadLastStop() {
 function saveLastStop(stop) {
   try {
     localStorage.setItem("lastStop", JSON.stringify(stop));
-  } catch (e) {}
+  } catch (_e) {}
 }
 
 function sendDepartures(stopid) {
   // over-fetch: grouping by line+direction collapses many raw departures
-  postJson(request(stopid, { limit: 60 }), function (err, json) {
+  http.postJson(dm.request(stopid, { limit: 60 }), function (err, json) {
     if (err) return sendError(err);
     var board;
     try {
-      board = parse(json);
+      board = dm.parse(json);
     } catch (e) {
       return sendError(e);
     }
     lastBoard = { stopid: String(stopid), departures: board.departures };
-    send([boardMessage(board, stopid, 15)]);
+    send([protocol.boardMessage(board, stopid, 15)]);
 
     var previous = loadLastStop();
     var known = knownStops[stopid];
@@ -172,12 +159,12 @@ function sendDepartures(stopid) {
 }
 
 function sendNearby(gk) {
-  var url = nearbyUrlGk(gk);
-  getJson(url, function (err, json) {
+  var url = pointfinder.nearbyUrlGk(gk);
+  http.getJson(url, function (err, json) {
     if (err) return sendError(err);
     var stops;
     try {
-      stops = _stops(_parse(json));
+      stops = pointfinder.stops(pointfinder.parse(json));
     } catch (e) {
       return sendError(e);
     }
@@ -197,12 +184,12 @@ function getLocation(cb) {
     function (pos) {
       var lon = pos.coords.longitude;
       var lat = pos.coords.latitude;
-      cb(inServiceArea(lon, lat) ? wgs84ToGk4(lon, lat) : null);
+      cb(inServiceArea(lon, lat) ? gk4.wgs84ToGk4(lon, lat) : null);
     },
     function () {
       cb(null);
     },
-    { timeout: 6000, maximumAge: 60000 },
+    { timeout: 6000, maximumAge: 60000 }
   );
 }
 
@@ -223,7 +210,7 @@ function smartEntry() {
 function toggleFavorite(stopid) {
   var stop = knownStops[stopid];
   if (!stop) return;
-  saveFavorites(toggle(loadFavorites(), stop));
+  saveFavorites(favorites.toggle(loadFavorites(), stop));
   sendStops(lastStopsCtx.nearby, lastStopsCtx.gk);
 }
 
@@ -241,8 +228,8 @@ var TRIP_MARGIN_MS = 90000;
 function sendTrip(ref) {
   var run = tripRuns[ref];
   if (!run) {
-    var d = lastBoard && findDeparture(lastBoard.departures, ref);
-    if (!d) return sendError({ code: ERR.NO_TRIP });
+    var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
+    if (!d) return sendError({ code: protocol.ERR.NO_TRIP });
     tripRuns = {}; // one followed trip at a time
     run = tripRuns[ref] = {
       tripid: d.id,
@@ -253,21 +240,24 @@ function sendTrip(ref) {
   }
   // .NET time token reconstructed from millis; the API ignores the offset
   var time = "/Date(" + (run.when - TRIP_MARGIN_MS) + "-0000)/";
-  postJson(_request(run.tripid, time, run.stopid), function (err, json) {
-    if (err) return sendError(err);
-    var stops;
-    try {
-      stops = __parse(json);
-    } catch (e) {
-      return sendError(e);
+  http.postJson(
+    trip.request(run.tripid, time, run.stopid),
+    function (err, json) {
+      if (err) return sendError(err);
+      var stops;
+      try {
+        stops = trip.parse(json);
+      } catch (e) {
+        return sendError(e);
+      }
+      if (protocol.markBoarding(stops, run.stopid, run.scheduled) < 0) {
+        // wrong run answered (e.g. the previous one running very late);
+        // the watch keeps its current view on refresh errors
+        return sendError({ code: protocol.ERR.NO_TRIP });
+      }
+      send([protocol.tripMessage(stops, 40)]);
     }
-    if (markBoarding(stops, run.stopid, run.scheduled) < 0) {
-      // wrong run answered (e.g. the previous one running very late);
-      // the watch keeps its current view on refresh errors
-      return sendError({ code: ERR.NO_TRIP });
-    }
-    send([tripMessage(stops, 40)]);
-  });
+  );
 }
 
 // The Alloy runtime blocks watch-side write() until the phone answers its
@@ -281,7 +271,7 @@ function announceReady() {
   Pebble.sendAppMessage(
     msg,
     function () {},
-    function () {},
+    function () {}
   );
 }
 
@@ -296,22 +286,22 @@ Pebble.addEventListener("appmessage", function (e) {
     return;
   }
   switch (p.CMD) {
-    case CMD.GET_DEPARTURES:
+    case protocol.CMD.GET_DEPARTURES:
       sendDepartures(String(p.STOP_ID));
       break;
-    case CMD.GET_NEARBY:
+    case protocol.CMD.GET_NEARBY:
       getLocation(function (gk) {
         if (gk) sendNearby(gk);
         else sendFallbackStops();
       });
       break;
-    case CMD.INIT:
+    case protocol.CMD.INIT:
       smartEntry();
       break;
-    case CMD.GET_TRIP:
+    case protocol.CMD.GET_TRIP:
       sendTrip(String(p.TRIP_REF));
       break;
-    case CMD.TOGGLE_FAV:
+    case protocol.CMD.TOGGLE_FAV:
       toggleFavorite(String(p.STOP_ID));
       break;
   }

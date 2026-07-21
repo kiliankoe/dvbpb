@@ -156,7 +156,7 @@ var DEG = Math.PI / 180;
 function wgs84ToGk4(lon, lat) {
   var onBessel = ecefToGeodetic(
     BESSEL,
-    helmert(geodeticToEcef(WGS84, lon * DEG, lat * DEG), -1),
+    helmert(geodeticToEcef(WGS84, lon * DEG, lat * DEG), -1)
   );
   return tmForward(BESSEL, onBessel.lon, onBessel.lat);
 }
@@ -165,10 +165,12 @@ function gk4ToWgs84(easting, northing) {
   var onBessel = tmInverse(BESSEL, easting, northing);
   var g = ecefToGeodetic(
     WGS84,
-    helmert(geodeticToEcef(BESSEL, onBessel.lon, onBessel.lat), 1),
+    helmert(geodeticToEcef(BESSEL, onBessel.lon, onBessel.lat), 1)
   );
   return { lon: g.lon / DEG, lat: g.lat / DEG };
 }
 
-export const wgs84ToGk4 = wgs84ToGk4;
-export const gk4ToWgs84 = gk4ToWgs84;
+module.exports = {
+  gk4ToWgs84: gk4ToWgs84,
+  wgs84ToGk4: wgs84ToGk4,
+};

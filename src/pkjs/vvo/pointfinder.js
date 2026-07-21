@@ -1,5 +1,5 @@
-import { assertOk } from "./assertOk";
-import { wgs84ToGk4 } from "./gk4";
+var assertOk = require("./assertOk").assertOk;
+var gk4 = require("./gk4");
 
 var BASE = "https://webapi.vvo-online.de/tr/pointfinder";
 
@@ -32,7 +32,7 @@ function nearbyUrlGk(gk, opts) {
 }
 
 function nearbyUrl(lon, lat, opts) {
-  return nearbyUrlGk(wgs84ToGk4(lon, lat), opts);
+  return nearbyUrlGk(gk4.wgs84ToGk4(lon, lat), opts);
 }
 
 // Points are pipe-delimited: id|?|city|name|northing|easting|distance|?|shortcut.
@@ -68,8 +68,10 @@ function stops(parsed) {
     });
 }
 
-export const searchUrl = searchUrl;
-export const nearbyUrl = nearbyUrl;
-export const nearbyUrlGk = nearbyUrlGk;
-export const parse = parse;
-export const stops = stops;
+module.exports = {
+  nearbyUrl: nearbyUrl,
+  nearbyUrlGk: nearbyUrlGk,
+  parse: parse,
+  searchUrl: searchUrl,
+  stops: stops,
+};

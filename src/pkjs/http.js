@@ -1,4 +1,4 @@
-import { ERR } from "./protocol";
+var protocol = require("./protocol");
 
 var TIMEOUT_MS = 10000;
 
@@ -17,21 +17,21 @@ function requestJson(method, url, body, cb) {
     xhr.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
   xhr.onload = function () {
     if (xhr.status < 200 || xhr.status >= 300) {
-      return cb(fail("HTTP " + xhr.status, ERR.SERVER));
+      return cb(fail("HTTP " + xhr.status, protocol.ERR.SERVER));
     }
     var json;
     try {
       json = JSON.parse(xhr.responseText);
-    } catch (e) {
-      return cb(fail("bad JSON from API", ERR.SERVER));
+    } catch (_e) {
+      return cb(fail("bad JSON from API", protocol.ERR.SERVER));
     }
     cb(null, json);
   };
   xhr.onerror = function () {
-    cb(fail("network error", ERR.NETWORK));
+    cb(fail("network error", protocol.ERR.NETWORK));
   };
   xhr.ontimeout = function () {
-    cb(fail("request timed out", ERR.TIMEOUT));
+    cb(fail("request timed out", protocol.ERR.TIMEOUT));
   };
   xhr.send(body || null);
 }
@@ -44,5 +44,7 @@ function getJson(url, cb) {
   requestJson("GET", url, null, cb);
 }
 
-export const postJson = postJson;
-export const getJson = getJson;
+module.exports = {
+  getJson: getJson,
+  postJson: postJson,
+};

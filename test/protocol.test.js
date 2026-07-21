@@ -1,100 +1,135 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
+const test = require("node:test");
+const assert = require("node:assert/strict");
 
-const protocol = require('../src/pkjs/protocol');
-const dm = require('../src/pkjs/vvo/dm');
-const fixture = require('./fixtures/dm.json');
+const protocol = require("../src/pkjs/protocol");
+const dm = require("../src/pkjs/vvo/dm");
+const fixture = require("./fixtures/dm.json");
 
-test('motCode maps known modes and falls back to 0', () => {
-  assert.equal(protocol.motCode('Tram'), 1);
-  assert.equal(protocol.motCode('CityBus'), 2);
-  assert.equal(protocol.motCode('PlusBus'), 9);
-  assert.equal(protocol.motCode('Spaceship'), 0);
+test("motCode maps known modes and falls back to 0", () => {
+  assert.equal(protocol.motCode("Tram"), 1);
+  assert.equal(protocol.motCode("CityBus"), 2);
+  assert.equal(protocol.motCode("PlusBus"), 9);
+  assert.equal(protocol.motCode("Spaceship"), 0);
   assert.equal(protocol.motCode(undefined), 0);
 });
 
-test('boardMessage packs grouped rows into one message', () => {
+test("boardMessage packs grouped rows into one message", () => {
   const board = dm.parse(fixture);
-  const msg = protocol.boardMessage(board, '33000028', 5);
+  const msg = protocol.boardMessage(board, "33000028", 5);
 
   assert.equal(msg.MSG_TYPE, protocol.MSG.BOARD);
-  assert.equal(msg.STOP_ID, '33000028');
-  assert.equal(msg.STOP_NAME, 'Hauptbahnhof');
+  assert.equal(msg.STOP_ID, "33000028");
+  assert.equal(msg.STOP_NAME, "Hauptbahnhof");
   assert.equal(msg.TOTAL, 5);
 
   const rows = msg.ROWS.split(protocol.RS);
   assert.equal(rows.length, 5);
   const first = rows[0].split(protocol.US);
-  assert.equal(first[0], '333');
-  assert.equal(first[1], 'Ammonstraße');
-  assert.equal(first[2], '9'); // PlusBus
+  assert.equal(first[0], "333");
+  assert.equal(first[1], "Ammonstraße");
+  assert.equal(first[2], "9"); // PlusBus
   // when:flags — absolute departure time in epoch seconds (the watch does
   // the countdown, so it stays correct between refreshes and fits an int32);
   // the 1-minute delay sets the DELAYED bit. The delay size itself doesn't
   // cross the wire — the countdown is already realtime.
-  assert.deepEqual(first[3].split(protocol.TS), ['1784540820:' + protocol.FLAG.DELAYED]);
+  assert.deepEqual(first[3].split(protocol.TS), [
+    "1784540820:" + protocol.FLAG.DELAYED,
+  ]);
 });
 
-test('groupDepartures merges same line and direction, capping the times', () => {
+test("groupDepartures merges same line and direction, capping the times", () => {
   const dep = (line, direction, when) => ({
-    line, direction, when, mot: 'Tram', delayMinutes: 0, cancelled: false,
+    line,
+    direction,
+    when,
+    mot: "Tram",
+    delayMinutes: 0,
+    cancelled: false,
   });
-  const groups = protocol.groupDepartures([
-    dep('3', 'Coschütz', 1000),
-    dep('3', 'Wilder Mann', 2000),
-    dep('3', 'Coschütz', 3000),
-    dep('3', 'Coschütz', 4000),
-    dep('3', 'Coschütz', 5000),
-    dep('3', 'Coschütz', 6000), // fifth Coschütz — dropped by the cap
-  ], 4);
+  const groups = protocol.groupDepartures(
+    [
+      dep("3", "Coschütz", 1000),
+      dep("3", "Wilder Mann", 2000),
+      dep("3", "Coschütz", 3000),
+      dep("3", "Coschütz", 4000),
+      dep("3", "Coschütz", 5000),
+      dep("3", "Coschütz", 6000), // fifth Coschütz — dropped by the cap
+    ],
+    4,
+  );
 
   assert.equal(groups.length, 2);
-  assert.equal(groups[0].direction, 'Coschütz');
-  assert.deepEqual(groups[0].departures.map((d) => d.when), [1000, 3000, 4000, 5000]);
-  assert.equal(groups[1].direction, 'Wilder Mann');
+  assert.equal(groups[0].direction, "Coschütz");
+  assert.deepEqual(
+    groups[0].departures.map((d) => d.when),
+    [1000, 3000, 4000, 5000],
+  );
+  assert.equal(groups[1].direction, "Wilder Mann");
 });
 
 test('boardMessage keeps train line names like "ICE 1653" intact', () => {
   const dep = (line) => ({
-    id: '1', line, direction: 'Rostock Hauptbahnhof', mot: 'Train',
-    scheduled: 60000, realtime: null, when: 60000,
-    delayMinutes: 0, cancelled: false, occupancy: null,
+    id: "1",
+    line,
+    direction: "Rostock Hauptbahnhof",
+    mot: "Train",
+    scheduled: 60000,
+    realtime: null,
+    when: 60000,
+    delayMinutes: 0,
+    cancelled: false,
+    occupancy: null,
   });
-  const board = { stop: 'Hauptbahnhof', place: 'Dresden', departures: [dep('ICE 1653'), dep('Ersatzverkehr 66')] };
-  const rows = protocol.boardMessage(board, '33000028', 5).ROWS
-    .split(protocol.RS).map((r) => r.split(protocol.US));
-  assert.equal(rows[0][0], 'ICE 1653');
-  assert.equal(rows[1][0], 'Ersatzv…');
+  const board = {
+    stop: "Hauptbahnhof",
+    place: "Dresden",
+    departures: [dep("ICE 1653"), dep("Ersatzverkehr 66")],
+  };
+  const rows = protocol
+    .boardMessage(board, "33000028", 5)
+    .ROWS.split(protocol.RS)
+    .map((r) => r.split(protocol.US));
+  assert.equal(rows[0][0], "ICE 1653");
+  assert.equal(rows[1][0], "Ersatzv…");
 });
 
-test('boardMessage truncates long directions', () => {
+test("boardMessage truncates long directions", () => {
   const board = dm.parse(fixture);
-  const msg = protocol.boardMessage(board, '33000028', 8);
+  const msg = protocol.boardMessage(board, "33000028", 8);
   const bus365 = msg.ROWS.split(protocol.RS)
     .map((r) => r.split(protocol.US))
-    .find((f) => f[0] === '365');
+    .find((f) => f[0] === "365");
   assert.ok(bus365[1].length <= protocol.MAX_DIRECTION_LENGTH);
-  assert.ok(bus365[1].startsWith('Rechenberg'));
+  assert.ok(bus365[1].startsWith("Rechenberg"));
 });
 
-test('boardMessage sets the cancelled flag on the time entry', () => {
+test("boardMessage sets the cancelled flag on the time entry", () => {
   const board = {
-    stop: 'X',
-    place: 'Dresden',
-    departures: [{
-      id: '1', line: '62', direction: 'Löbtau', mot: 'CityBus',
-      scheduled: 60000, realtime: null, when: 60000,
-      delayMinutes: 0, cancelled: true, occupancy: null,
-    }],
+    stop: "X",
+    place: "Dresden",
+    departures: [
+      {
+        id: "1",
+        line: "62",
+        direction: "Löbtau",
+        mot: "CityBus",
+        scheduled: 60000,
+        realtime: null,
+        when: 60000,
+        delayMinutes: 0,
+        cancelled: true,
+        occupancy: null,
+      },
+    ],
   };
-  const msg = protocol.boardMessage(board, 'X1', 5);
+  const msg = protocol.boardMessage(board, "X1", 5);
   const times = msg.ROWS.split(protocol.US)[3];
-  assert.equal(times, '60:' + protocol.FLAG.CANCELLED);
+  assert.equal(times, "60:" + protocol.FLAG.CANCELLED);
 });
 
-test('stopsMessage packs stops into one message', () => {
-  const pointfinder = require('../src/pkjs/vvo/pointfinder');
-  const coordFixture = require('./fixtures/pointfinder_coord.json');
+test("stopsMessage packs stops into one message", () => {
+  const pointfinder = require("../src/pkjs/vvo/pointfinder");
+  const coordFixture = require("./fixtures/pointfinder_coord.json");
   const stops = pointfinder.stops(pointfinder.parse(coordFixture));
   const msg = protocol.stopsMessage(stops, 3);
 
@@ -102,73 +137,132 @@ test('stopsMessage packs stops into one message', () => {
   assert.equal(msg.TOTAL, 3);
   const rows = msg.ROWS.split(protocol.RS);
   assert.equal(rows.length, 3);
-  assert.deepEqual(rows[0].split(protocol.US), ['33000742', 'Helmholtzstraße', '25', '']);
+  assert.deepEqual(rows[0].split(protocol.US), [
+    "33000742",
+    "Helmholtzstraße",
+    "25",
+    "",
+  ]);
 });
 
-test('stopsMessage leaves the distance field empty when unknown', () => {
-  const msg = protocol.stopsMessage([{ id: '33000013', name: 'Albertplatz' }], 5);
-  assert.deepEqual(msg.ROWS.split(protocol.US), ['33000013', 'Albertplatz', '', '']);
+test("stopsMessage leaves the distance field empty when unknown", () => {
+  const msg = protocol.stopsMessage(
+    [{ id: "33000013", name: "Albertplatz" }],
+    5,
+  );
+  assert.deepEqual(msg.ROWS.split(protocol.US), [
+    "33000013",
+    "Albertplatz",
+    "",
+    "",
+  ]);
 });
 
-test('stopsMessage marks favourites', () => {
-  const msg = protocol.stopsMessage([{ id: '1', name: 'Albertplatz', distance: 50, fav: true }], 5);
-  assert.deepEqual(msg.ROWS.split(protocol.US), ['1', 'Albertplatz', '50', '1']);
+test("stopsMessage marks favourites", () => {
+  const msg = protocol.stopsMessage(
+    [{ id: "1", name: "Albertplatz", distance: 50, fav: true }],
+    5,
+  );
+  assert.deepEqual(msg.ROWS.split(protocol.US), [
+    "1",
+    "Albertplatz",
+    "50",
+    "1",
+  ]);
 });
 
-test('boardMessage strips the Dresden prefix from directions', () => {
+test("boardMessage strips the Dresden prefix from directions", () => {
   const dep = (direction) => ({
-    id: '1', line: 'S2', direction, mot: 'SuburbanRailway',
-    scheduled: 60000, realtime: null, when: 60000,
-    delayMinutes: 0, cancelled: false, occupancy: null,
+    id: "1",
+    line: "S2",
+    direction,
+    mot: "SuburbanRailway",
+    scheduled: 60000,
+    realtime: null,
+    when: 60000,
+    delayMinutes: 0,
+    cancelled: false,
+    occupancy: null,
   });
-  const board = { stop: 'Flughafen', place: 'Dresden', departures: [dep('Dresden Hauptbahnhof'), dep('DD Hbf'), dep('Pirna Bahnhof')] };
-  const rows = protocol.boardMessage(board, '33000028', 5).ROWS
-    .split(protocol.RS).map((r) => r.split(protocol.US));
+  const board = {
+    stop: "Flughafen",
+    place: "Dresden",
+    departures: [
+      dep("Dresden Hauptbahnhof"),
+      dep("DD Hbf"),
+      dep("Pirna Bahnhof"),
+    ],
+  };
+  const rows = protocol
+    .boardMessage(board, "33000028", 5)
+    .ROWS.split(protocol.RS)
+    .map((r) => r.split(protocol.US));
   const directions = rows.map((f) => f[1]).sort();
-  assert.deepEqual(directions, ['Hauptbahnhof', 'Hbf', 'Pirna Bahnhof']);
+  assert.deepEqual(directions, ["Hauptbahnhof", "Hbf", "Pirna Bahnhof"]);
 });
 
-test('findDeparture matches a ref built from a stripped direction', () => {
-  const deps = [{ line: 'S2', direction: 'Dresden Hauptbahnhof', when: 1990000, mot: 'SuburbanRailway' }];
-  const ref = ['S2', 'Hauptbahnhof', '1990'].join(protocol.US);
+test("findDeparture matches a ref built from a stripped direction", () => {
+  const deps = [
+    {
+      line: "S2",
+      direction: "Dresden Hauptbahnhof",
+      when: 1990000,
+      mot: "SuburbanRailway",
+    },
+  ];
+  const ref = ["S2", "Hauptbahnhof", "1990"].join(protocol.US);
   assert.equal(protocol.findDeparture(deps, ref), deps[0]);
 });
 
-test('findDeparture matches a wire-truncated ref, picking the nearest time', () => {
+test("findDeparture matches a wire-truncated ref, picking the nearest time", () => {
   const dep = (when, direction) => ({
-    line: '3', direction: direction || 'Wilder Mann', when, mot: 'Tram',
+    line: "3",
+    direction: direction || "Wilder Mann",
+    when,
+    mot: "Tram",
   });
-  const deps = [dep(1000000), dep(2000000), dep(1000000, 'Coschütz')];
-  const ref = ['3', 'Wilder Mann', '1990'].join(protocol.US);
+  const deps = [dep(1000000), dep(2000000), dep(1000000, "Coschütz")];
+  const ref = ["3", "Wilder Mann", "1990"].join(protocol.US);
   assert.equal(protocol.findDeparture(deps, ref), deps[1]);
-  assert.equal(protocol.findDeparture(deps, ['9', 'Kaditz', '1'].join(protocol.US)), null);
+  assert.equal(
+    protocol.findDeparture(deps, ["9", "Kaditz", "1"].join(protocol.US)),
+    null,
+  );
 });
 
-test('findDeparture compares the truncated direction the watch saw', () => {
-  const long = 'Rechenberg-Bienenmühle Marktplatz über alles';
-  const deps = [{ line: '365', direction: long, when: 5000000, mot: 'IntercityBus' }];
-  const truncated = long.slice(0, protocol.MAX_DIRECTION_LENGTH - 1) + '…';
-  const ref = ['365', truncated, '5000'].join(protocol.US);
+test("findDeparture compares the truncated direction the watch saw", () => {
+  const long = "Rechenberg-Bienenmühle Marktplatz über alles";
+  const deps = [
+    { line: "365", direction: long, when: 5000000, mot: "IntercityBus" },
+  ];
+  const truncated = long.slice(0, protocol.MAX_DIRECTION_LENGTH - 1) + "…";
+  const ref = ["365", truncated, "5000"].join(protocol.US);
   assert.equal(protocol.findDeparture(deps, ref), deps[0]);
 });
 
-test('a packed 10-group board stays well under the 2 KB watch inbox', () => {
+test("a packed 10-group board stays well under the 2 KB watch inbox", () => {
   const board = dm.parse(fixture);
   // worst case: every group carries 4 times
-  board.departures = board.departures.concat(board.departures, board.departures, board.departures);
-  const msg = protocol.boardMessage(board, '33000028', 15);
+  board.departures = board.departures.concat(
+    board.departures,
+    board.departures,
+    board.departures,
+  );
+  const msg = protocol.boardMessage(board, "33000028", 15);
   assert.ok(msg.ROWS.length < 1200, `ROWS is ${msg.ROWS.length} bytes`);
 });
 
-test('errorMessage carries the wire code, not text', () => {
-  const err = new Error('network error');
+test("errorMessage carries the wire code, not text", () => {
+  const err = new Error("network error");
   err.code = protocol.ERR.NETWORK;
   const msg = protocol.errorMessage(err);
   assert.equal(msg.MSG_TYPE, protocol.MSG.ERROR);
   assert.equal(msg.ERROR, protocol.ERR.NETWORK);
 });
 
-test('errorMessage defaults uncoded errors to SERVER', () => {
-  const msg = protocol.errorMessage(new Error('VVO ServiceError: no it connection'));
+test("errorMessage defaults uncoded errors to SERVER", () => {
+  const msg = protocol.errorMessage(
+    new Error("VVO ServiceError: no it connection"),
+  );
   assert.equal(msg.ERROR, protocol.ERR.SERVER);
 });
