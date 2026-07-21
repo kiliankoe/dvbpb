@@ -9,13 +9,6 @@ function parseDate(value) {
   return m ? parseInt(m[1], 10) : null;
 }
 
-function minutesUntil(millis, now) {
-  var diff = millis - now;
-  if (diff <= 0) return 0;
-  return Math.floor(diff / 60000);
-}
-
 module.exports = {
-  minutesUntil: minutesUntil,
   parseDate: parseDate,
 };

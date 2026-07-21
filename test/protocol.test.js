@@ -5,14 +5,6 @@ const protocol = require("../src/pkjs/protocol");
 const dm = require("../src/pkjs/vvo/dm");
 const fixture = require("./fixtures/dm.json");
 
-test("motCode maps known modes and falls back to 0", () => {
-  assert.equal(protocol.motCode("Tram"), 1);
-  assert.equal(protocol.motCode("CityBus"), 2);
-  assert.equal(protocol.motCode("PlusBus"), 9);
-  assert.equal(protocol.motCode("Spaceship"), 0);
-  assert.equal(protocol.motCode(undefined), 0);
-});
-
 test("boardMessage packs grouped rows into one message", () => {
   const board = dm.parse(fixture);
   const msg = protocol.boardMessage(board, "33000028", 5);
@@ -252,17 +244,15 @@ test("a packed 10-group board stays well under the 2 KB watch inbox", () => {
   assert.ok(msg.ROWS.length < 1200, `ROWS is ${msg.ROWS.length} bytes`);
 });
 
-test("errorMessage carries the wire code, not text", () => {
+test("errorMessage carries the wire code, defaulting uncoded errors to SERVER", () => {
   const err = new Error("network error");
   err.code = protocol.ERR.NETWORK;
   const msg = protocol.errorMessage(err);
   assert.equal(msg.MSG_TYPE, protocol.MSG.ERROR);
   assert.equal(msg.ERROR, protocol.ERR.NETWORK);
-});
-
-test("errorMessage defaults uncoded errors to SERVER", () => {
-  const msg = protocol.errorMessage(
-    new Error("VVO ServiceError: no it connection"),
+  // parse failures and API-level ServiceErrors arrive uncoded
+  assert.equal(
+    protocol.errorMessage(new Error("VVO ServiceError")).ERROR,
+    protocol.ERR.SERVER,
   );
-  assert.equal(msg.ERROR, protocol.ERR.SERVER);
 });

@@ -9,7 +9,7 @@ import {
   timeText,
 } from "chrome";
 import S from "strings";
-import { parseRow, rowKey } from "transport";
+import { groupItemKey, groupSelected, parseRow } from "transport";
 
 // Two text lines per grouped row: a colored band with line number and
 // direction, the departure minutes below it.
@@ -95,18 +95,8 @@ export default {
   name: S.grouped,
   rows: (scr) => scr.board.rows.length,
   perScreen: () => PER_SCREEN,
-  itemKey: (scr, i) => rowKey(scr.board.rows[i]),
-  // selecting a group means following its very next trip; cancelled ones
-  // have no vehicle to follow
-  selected(scr) {
-    const raw = scr.board.rows[scr.cursor];
-    if (!raw) return null;
-    const row = parseRow(raw);
-    const t = row.times.find((t) => !t.cancelled) || row.times[0];
-    return t
-      ? { line: row.line, direction: row.direction, mot: row.mot, when: t.when }
-      : null;
-  },
+  itemKey: groupItemKey,
+  selected: groupSelected,
   drawBoard(scr) {
     let y = layout.headerHeight + 2;
     for (let i = scr.scroll; i < scr.board.rows.length; i++) {

@@ -54,7 +54,6 @@ function toggle(favs, stop) {
 }
 
 module.exports = {
-  distance: distance,
   merge: merge,
   toggle: toggle,
 };

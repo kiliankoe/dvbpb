@@ -242,6 +242,7 @@ module.exports = {
   findDeparture: findDeparture,
   groupDepartures: groupDepartures,
   MAX_DIRECTION_LENGTH: MAX_DIRECTION_LENGTH,
+  MOT_CODES: MOT_CODES,
   MSG: MSG,
   markBoarding: markBoarding,
   motCode: motCode,

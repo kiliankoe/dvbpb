@@ -11,7 +11,6 @@ function request(stopid, opts) {
     shorttermchanges: true,
     format: "json",
   };
-  if (opts.mot) body.mot = opts.mot;
   return { url: BASE + "/dm", body: JSON.stringify(body) };
 }
 

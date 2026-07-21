@@ -40,6 +40,24 @@ export function rowKey(raw) {
   return f[0] + US + f[1];
 }
 
+// Shared by the designs whose rows are the wire's grouped rows (one row per
+// line + direction).
+export function groupItemKey(scr, i) {
+  return rowKey(scr.board.rows[i]);
+}
+
+// selecting a group means following its very next trip; cancelled ones
+// have no vehicle to follow
+export function groupSelected(scr) {
+  const raw = scr.board.rows[scr.cursor];
+  if (!raw) return null;
+  const row = parseRow(raw);
+  const t = row.times.find((t) => !t.cancelled) || row.times[0];
+  return t
+    ? { line: row.line, direction: row.direction, mot: row.mot, when: t.when }
+    : null;
+}
+
 export function parseRow(raw) {
   const f = raw.split(US);
   return {

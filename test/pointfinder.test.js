@@ -5,27 +5,15 @@ const pointfinder = require("../src/pkjs/vvo/pointfinder");
 const searchFixture = require("./fixtures/pointfinder_search.json");
 const coordFixture = require("./fixtures/pointfinder_coord.json");
 
-test("searchUrl builds a stop search", () => {
-  const url = pointfinder.searchUrl("postplatz", { limit: 8 });
+test("nearbyUrlGk builds an integer-metre coord query", () => {
+  const url = pointfinder.nearbyUrlGk({
+    easting: 4621044.4,
+    northing: 5655930.5,
+  });
   assert.ok(url.startsWith("https://webapi.vvo-online.de/tr/pointfinder?"));
-  assert.match(url, /query=postplatz/);
-  assert.match(url, /stopsOnly=true/);
-  assert.match(url, /limit=8/);
-  assert.match(url, /format=json/);
-});
-
-test("searchUrl encodes the query", () => {
-  assert.match(
-    pointfinder.searchUrl("nöthnitzer straße"),
-    /query=n%C3%B6thnitzer%20stra%C3%9Fe/,
-  );
-});
-
-test("nearbyUrl converts WGS84 to a GK4 coord query", () => {
-  const url = pointfinder.nearbyUrl(13.7238298, 51.0258031);
-  // easting:northing, integer metres (Helmholtzstraße is at 4621044:5655930)
-  assert.match(url, /query=coord%3A46210\d\d%3A56559\d\d/);
+  assert.match(url, /query=coord%3A4621044%3A5655931/);
   assert.match(url, /assignedstops=true/);
+  assert.match(url, /limit=12/);
   assert.match(url, /format=json/);
 });
 

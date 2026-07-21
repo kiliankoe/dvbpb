@@ -1,5 +1,4 @@
 var assertOk = require("./assertOk").assertOk;
-var gk4 = require("./gk4");
 
 var BASE = "https://webapi.vvo-online.de/tr/pointfinder";
 
@@ -11,16 +10,6 @@ function buildUrl(params) {
   return BASE + "?" + parts.join("&");
 }
 
-function searchUrl(query, opts) {
-  opts = opts || {};
-  return buildUrl({
-    query: query,
-    stopsOnly: true,
-    limit: opts.limit || 12,
-    format: "json",
-  });
-}
-
 function nearbyUrlGk(gk, opts) {
   opts = opts || {};
   return buildUrl({
@@ -29,10 +18,6 @@ function nearbyUrlGk(gk, opts) {
     limit: opts.limit || 12,
     format: "json",
   });
-}
-
-function nearbyUrl(lon, lat, opts) {
-  return nearbyUrlGk(gk4.wgs84ToGk4(lon, lat), opts);
 }
 
 // Points are pipe-delimited: id|?|city|name|northing|easting|distance|?|shortcut.
@@ -69,9 +54,7 @@ function stops(parsed) {
 }
 
 module.exports = {
-  nearbyUrl: nearbyUrl,
   nearbyUrlGk: nearbyUrlGk,
   parse: parse,
-  searchUrl: searchUrl,
   stops: stops,
 };
