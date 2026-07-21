@@ -12,16 +12,17 @@ int main(void) {
   Window *w = window_create();
   window_stack_push(w, true);
 
-  // Request roomier XS heaps than the ~32 KB default machine. Firmware
-  // older than 2026-07-03 (e.g. the SDK 4.17 emulator) silently ignores
-  // these sizes due to a variable-shadowing bug and keeps the default
-  // machine — the JS side is written to fit that. Fixed firmware allocates
-  // the requested heaps from the app's ~120 KB heap.
+  // Sized empirically: at 24 KB each the machine dies at boot once all
+  // three board designs link; 32 KB each runs with headroom. Firmware
+  // older than 2026-07-03 silently ignores these sizes due to a
+  // variable-shadowing bug and keeps the ~32 KB default machine, which
+  // this app no longer fits — the stock SDK 4.17 emulator needs the
+  // firmware swap from tools/fetch-qemu-firmware.
   ModdableCreationRecord cr = {
     .recordSize = sizeof(cr),
     .stack = 6144,
-    .slot = 24576,
-    .chunk = 24576,
+    .slot = 32768,
+    .chunk = 32768,
     .fxBuildFFI = prv_no_ffi,
 #ifdef PBL_DEBUG
     // Built with `pebble build --debug`: enable the xsbug JavaScript debugger.

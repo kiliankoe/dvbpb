@@ -31,6 +31,13 @@ export function etaMinutes(when) {
 	return Math.max(0, Math.floor((when - nowSeconds()) / 60));
 }
 
+// beyond an hour, coarse hours read better than absurd minute counts
+export function timeText(t) {
+	const mins = etaMinutes(t.when);
+	if (mins > 60) return Math.floor(mins / 60) + "h";
+	return mins + "'";
+}
+
 // Departures far enough out read better as wall-clock time than "35'".
 export const CLOCK_AFTER_MINUTES = 30;
 

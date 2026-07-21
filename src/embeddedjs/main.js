@@ -79,12 +79,37 @@ const transport = new Transport({
 	},
 });
 
+// Select fires on release so holding it can mean something else (the
+// departures screen opens its design picker on a long press).
+const HOLD_MS = 500;
+const bootTime = Date.now();
+let selectHold = null;
 new Button({
 	types: ["up", "down", "select", "back"],
 	onPush(state, which) {
+		if (which === "select") {
+			if (state) {
+				// the Select that launched the app can still be down when we
+				// start; don't let it grow into a long press
+				if (Date.now() - bootTime < 1000) return;
+				selectHold = Timer.set(() => {
+					selectHold = null;
+					top()?.onButton("select-long");
+				}, HOLD_MS);
+			} else if (selectHold) {
+				Timer.clear(selectHold);
+				selectHold = null;
+				top()?.onButton("select");
+			}
+			return;
+		}
 		if (!state) return;
-		if (which === "back") pop();
-		else top()?.onButton(which);
+		// a screen may consume Back (e.g. to cancel its picker)
+		if (which === "back") {
+			if (!top()?.onBack?.()) pop();
+		} else {
+			top()?.onButton(which);
+		}
 	},
 });
 

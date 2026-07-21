@@ -20,6 +20,13 @@ const RS = "\x1e";
 const US = "\x1f";
 const TS = "\x1d";
 
+// Identity of a packed board row (line + direction), used to keep the
+// cursor on its row when a refresh reorders the board.
+export function rowKey(raw) {
+	const f = raw.split(US);
+	return f[0] + US + f[1];
+}
+
 export function parseRow(raw) {
 	const f = raw.split(US);
 	return {
