@@ -78,20 +78,18 @@ export default {
       // the chip runs to the display edge; on round screens the visible
       // part starts at the circle, so only the text needs the inset
       const badgeEnd = inset + colW + 10;
-      if (selected) {
-        r.fillRectangle(p.c.fg, 0, y, layout.width, ROW_H);
-      } else {
-        const bg = e.cancelled
-          ? p.c.muted
-          : p.motColors[e.mot] || p.motColors[0];
-        r.fillRectangle(bg, 0, y + CHIP_PAD, badgeEnd, ROW_H - 2 * CHIP_PAD);
-      }
+      if (selected) r.fillRectangle(p.c.fg, 0, y, layout.width, ROW_H);
+      // the chip keeps its colors when selected, so the line stays readable
+      const chipBg = e.cancelled
+        ? p.c.muted
+        : p.motColors[e.mot] || p.motColors[0];
+      r.fillRectangle(chipBg, 0, y + CHIP_PAD, badgeEnd, ROW_H - 2 * CHIP_PAD);
       const line = fitText(r, e.line, p.fontBold, colW + 4);
       const lw = r.getTextWidth(line, p.fontBold);
       r.drawText(
         line,
         p.fontBold,
-        selected ? p.c.bg : p.c.badgeText,
+        p.c.badgeText,
         inset + Math.max(0, (colW - lw) >> 1),
         y + 4,
       );
