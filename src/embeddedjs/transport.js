@@ -1,4 +1,5 @@
 import Message from "pebble/message";
+import Timer from "timer";
 import { errorText } from "strings";
 
 // Must mirror package.json pebble.messageKeys order — codes are 10000+index
@@ -87,6 +88,7 @@ export default class Transport {
     this.handlers = handlers;
     this.canWrite = false;
     this.pending = [];
+    this.retry = null;
 
     const self = this;
     this.message = new Message({
@@ -111,7 +113,25 @@ export default class Transport {
   pump() {
     if (!this.canWrite || !this.pending.length) return;
     this.canWrite = false;
-    this.message.write(this.pending.shift());
+    try {
+      this.message.write(this.pending[0]);
+      this.pending.shift();
+    } catch (e) {
+      // The outbox can refuse a write ("output_begin failed"/"not
+      // writable") even right after onWritable, a previous message still
+      // in flight or the phone link mid-reconnect. Unhandled, that
+      // exception is fatal to the app. The runtime still counts us as
+      // writable afterwards, so no further onWritable will come: poll on
+      // a timer until the send goes through.
+      if (!/output_begin|not writable/.test(String(e))) throw e;
+      this.canWrite = true;
+      if (!this.retry) {
+        this.retry = Timer.set(() => {
+          this.retry = null;
+          this.pump();
+        }, 250);
+      }
+    }
   }
 
   send(map) {
