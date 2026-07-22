@@ -65,8 +65,13 @@ export default class TripScreen {
   }
 
   setTrip(stops) {
+    const first = !this.stops;
     this.stops = stops;
     this.error = null;
+    // open with the vehicle no lower than the second row, so the first
+    // glance shows mostly what's still ahead; the middle-row lock takes
+    // over once the vehicle has wandered down that far
+    if (first) this.scroll = this.clampScroll(this.lastPassed() - 1);
     this.keepCentered();
     this.draw();
   }
@@ -95,14 +100,14 @@ export default class TripScreen {
     return listRows() >> 1;
   }
 
-  // The view rides along with the vehicle, holding it on the middle row —
-  // from the first draw, since scroll starts at 0 and the vehicle is dragged
-  // up into place. Above the middle nothing moves, so early in a run the
-  // whole start of the line stays visible, and a manual scroll forward simply
-  // waits for the vehicle to catch up. Scrolling back drops the lock
-  // (onButton); re-arming it only once the vehicle sits at or above the
-  // middle again is what keeps the next tick from yanking the view forward
-  // while the user is looking at earlier stops.
+  // The view rides along with the vehicle, holding it on the middle row once
+  // it has drifted down that far. Above the middle nothing moves, so after the
+  // opening placement the vehicle wanders down the screen before the lock
+  // kicks in, and a manual scroll forward simply waits for the vehicle to
+  // catch up. Scrolling back drops the lock (onButton); re-arming it only
+  // once the vehicle sits at or above the middle again is what keeps the next
+  // tick from yanking the view forward while the user is looking at earlier
+  // stops.
   keepCentered() {
     const mid = this.midRow();
     const passed = this.lastPassed();
