@@ -1,11 +1,11 @@
 import {
   OCC_H,
-  ageText,
   countRows,
   drawCentered,
   drawOccupancy,
   fitText,
   layout,
+  nowText,
   occupancyLevels,
   occupancyWidth,
   rowInset,
@@ -113,11 +113,11 @@ export default {
       if (row) drawRow(scr, parseRow(row), y, inset, i === scr.cursor);
       y += ROW_H;
     }
-    if (layout.round && scr.board.received && scr.picking < 0) {
-      // age indicator in the bottom arc, where rows no longer fit
+    if (layout.round && scr.picking < 0) {
+      // clock in the bottom arc, where rows no longer fit
       drawCentered(
         scr.p,
-        ageText(scr.board.received),
+        nowText(),
         scr.p.fontSmall,
         scr.p.c.muted,
         layout.height - 18,

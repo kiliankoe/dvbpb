@@ -1,4 +1,4 @@
-import { ageText, drawCentered, drawHeader, layout } from "chrome";
+import { drawCentered, drawHeader, layout, nowText } from "chrome";
 import classic from "classic";
 import focus from "focus";
 import grouped from "grouped";
@@ -157,7 +157,7 @@ export default class DeparturesScreen {
     drawHeader(
       p,
       this.board ? this.board.stop : this.pendingTitle || "DVB",
-      this.board ? ageText(this.board.received) : null,
+      nowText(),
     );
 
     const top = layout.headerHeight + 2;

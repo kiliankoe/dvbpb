@@ -7,7 +7,6 @@ const de = (device.info?.language ?? "").startsWith("de");
 
 const S = de
   ? {
-      now: "jetzt",
       loading: "Lade…",
       searching: "Suche…",
       trip: "Fahrt",
@@ -25,7 +24,6 @@ const S = de
       },
     }
   : {
-      now: "now",
       loading: "Loading…",
       searching: "Searching…",
       trip: "Trip",

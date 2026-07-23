@@ -1,9 +1,9 @@
 import {
-  ageText,
   countRows,
   drawCentered,
   fitText,
   layout,
+  nowText,
   rowInset,
   timeText,
 } from "chrome";
@@ -119,11 +119,11 @@ export default {
       );
       y += ROW_H;
     }
-    if (layout.round && scr.board.received && scr.picking < 0) {
-      // age indicator in the bottom arc, where rows no longer fit
+    if (layout.round && scr.picking < 0) {
+      // clock in the bottom arc, where rows no longer fit
       drawCentered(
         p,
-        ageText(scr.board.received),
+        nowText(),
         p.fontSmall,
         p.c.muted,
         layout.height - 18,
