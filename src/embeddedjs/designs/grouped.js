@@ -1,7 +1,10 @@
 import {
+  OCC_H,
+  OCC_W,
   ageText,
   countRows,
   drawCentered,
+  drawOccupancy,
   fitText,
   layout,
   rowInset,
@@ -66,14 +69,10 @@ function drawRow(scr, row, y, inset, selected) {
   const textMax = nextX - 8 - textX;
   const later = row.times.slice(1).map(timeText).join(" · ");
   const dirFg = selected ? p.c.bg : cancelled ? p.c.muted : p.c.fg;
+  const dirY = later ? y + 5 : y + ((ROW_H - 24) >> 1);
+  const dir = fitText(r, row.direction, p.fontBold, textMax);
+  r.drawText(dir, p.fontBold, dirFg, textX, dirY);
   if (later) {
-    r.drawText(
-      fitText(r, row.direction, p.fontBold, textMax),
-      p.fontBold,
-      dirFg,
-      textX,
-      y + 5,
-    );
     r.drawText(
       fitText(r, later, p.fontSmall, textMax),
       p.fontSmall,
@@ -81,14 +80,17 @@ function drawRow(scr, row, y, inset, selected) {
       textX,
       y + 26,
     );
-  } else {
-    r.drawText(
-      fitText(r, row.direction, p.fontBold, textMax),
-      p.fontBold,
-      dirFg,
-      textX,
-      y + ((ROW_H - 24) >> 1),
-    );
+  }
+
+  // occupancy of the next vehicle, tucked in after the direction when the
+  // leftovers of the text column can hold the gauge; a truncated direction
+  // never leaves room, so the gauge simply stays away
+  const occ = t0 && !cancelled ? t0.occupancy : 0;
+  const occX = textX + r.getTextWidth(dir, p.fontBold) + 6;
+  if (occ && occX + OCC_W <= textX + textMax) {
+    // centered on the 18px direction font, gray for the empty figures in
+    // both polarities: muted reads on the black board and on the cursor bar
+    drawOccupancy(r, occ, occX, dirY + ((18 - OCC_H) >> 1), dirFg, p.c.muted);
   }
 }
 

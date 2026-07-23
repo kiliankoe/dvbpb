@@ -18,7 +18,7 @@ Select on a departure opens the vehicle's whole trip, showing its current positi
 | Focus   | ![focus board on emery](screenshots/emery-focus.png)     | ![focus board on gabbro](screenshots/gabbro-focus.png)     |
 | Classic | ![classic board on emery](screenshots/emery-classic.png) | ![classic board on gabbro](screenshots/gabbro-classic.png) |
 
-The focus design also shows the vehicle's occupancy data if available.
+The focus and grouped designs also show the vehicle's occupancy data if available. In the grouped board it sits after the destination, and gives way when the destination needs the room.
 
 ### Trip
 

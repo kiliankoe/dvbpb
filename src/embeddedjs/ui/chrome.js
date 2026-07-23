@@ -109,6 +109,20 @@ export function drawHeader(paint, title, right, bg, fg) {
   }
 }
 
+// The fonts have no person glyph, so the occupancy gauge is drawn by hand:
+// three 5×10 figures (head and torso), filled up to the level.
+export const OCC_W = 21;
+export const OCC_H = 10;
+
+export function drawOccupancy(render, occ, x, y, on, off) {
+  for (let i = 0; i < 3; i++) {
+    const color = i < occ ? on : off;
+    render.fillRectangle(color, x + 1, y, 3, 3);
+    render.fillRectangle(color, x, y + 4, 5, 6);
+    x += 8;
+  }
+}
+
 export function drawCentered(paint, text, font, color, y) {
   const r = paint.render;
   const w = r.getTextWidth(text, font);

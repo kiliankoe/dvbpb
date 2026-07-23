@@ -1,6 +1,8 @@
 import {
+  OCC_W,
   circleInset,
   drawCentered,
+  drawOccupancy,
   etaMinutes,
   fitText,
   layout,
@@ -17,12 +19,6 @@ function drawTriangle(r, color, cx, cy) {
   r.fillRectangle(color, cx - 4, cy, 9, 2);
   r.fillRectangle(color, cx - 2, cy + 2, 5, 2);
   r.fillRectangle(color, cx, cy + 4, 1, 2);
-}
-
-// no person glyph in the fonts either: head and torso, 5×10
-function drawPerson(r, color, x, y) {
-  r.fillRectangle(color, x + 1, y, 3, 3);
-  r.fillRectangle(color, x, y + 4, 5, 6);
 }
 
 export default {
@@ -103,11 +99,7 @@ export default {
     // empty
     const occ = t0 && !t0.cancelled ? t0.occupancy : 0;
     if (occ) {
-      let ox = (layout.width - 21) >> 1;
-      for (let i = 0; i < 3; i++) {
-        drawPerson(r, i < occ ? p.c.fg : p.c.muted, ox, y);
-        ox += 8;
-      }
+      drawOccupancy(r, occ, (layout.width - OCC_W) >> 1, y, p.c.fg, p.c.muted);
       y += 18;
     }
 
