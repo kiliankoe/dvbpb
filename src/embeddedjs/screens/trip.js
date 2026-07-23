@@ -8,6 +8,7 @@ import {
   layout,
   listRows,
   nowSeconds,
+  nowText,
   rowInset,
 } from "chrome";
 import S from "strings";
@@ -149,7 +150,7 @@ export default class TripScreen {
     drawHeader(
       p,
       this.ref ? this.ref.line + "  " + this.ref.direction : S.trip,
-      null,
+      nowText(),
       mot,
       p.c.badgeText,
     );
@@ -264,6 +265,10 @@ export default class TripScreen {
         );
         y += layout.rowHeight;
       }
+    }
+    if (layout.round) {
+      // clock in the bottom arc, where rows no longer fit
+      drawCentered(p, nowText(), p.fontSmall, p.c.muted, layout.height - 18);
     }
     r.end();
   }
