@@ -109,17 +109,37 @@ export function drawHeader(paint, title, right, bg, fg) {
   }
 }
 
-// The fonts have no person glyph, so the occupancy gauge is drawn by hand:
-// three 5×10 figures (head and torso), filled up to the level.
-export const OCC_W = 21;
-export const OCC_H = 10;
+// Occupancy strip: one bottom-aligned bar per departure of a group, taller
+// the fuller the vehicle, so its shape answers whether waiting pays. Drawn
+// by hand, the fonts have no glyph for it.
+export const OCC_H = 11;
+const OCC_BAR_W = 4;
+const OCC_BAR_GAP = 2;
+// indexed by level, evenly spaced so neighbouring levels stay apart at 1x;
+// unknown keeps a stub so a gap never reads as "empty"
+const OCC_BAR_H = [2, 5, 8, 11];
 
-export function drawOccupancy(render, occ, x, y, on, off) {
-  for (let i = 0; i < 3; i++) {
-    const color = i < occ ? on : off;
-    render.fillRectangle(color, x + 1, y, 3, 3);
-    render.fillRectangle(color, x, y + 4, 5, 6);
-    x += 8;
+export function occupancyWidth(count) {
+  return count * (OCC_BAR_W + OCC_BAR_GAP) - OCC_BAR_GAP;
+}
+
+// Levels for a group's departures, cancelled trips counting as unknown;
+// null when the whole group is unknown, so callers can skip the strip.
+export function occupancyLevels(times) {
+  let known = false;
+  const levels = times.map((t) => {
+    const level = t.cancelled ? 0 : t.occupancy;
+    if (level) known = true;
+    return level;
+  });
+  return known ? levels : null;
+}
+
+export function drawOccupancy(render, levels, x, y, on, off) {
+  for (const level of levels) {
+    const h = OCC_BAR_H[level];
+    render.fillRectangle(level ? on : off, x, y + OCC_H - h, OCC_BAR_W, h);
+    x += OCC_BAR_W + OCC_BAR_GAP;
   }
 }
 

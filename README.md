@@ -18,7 +18,7 @@ Select on a departure opens the vehicle's whole trip, showing its current positi
 | Focus   | ![focus board on emery](screenshots/emery-focus.png)     | ![focus board on gabbro](screenshots/gabbro-focus.png)     |
 | Classic | ![classic board on emery](screenshots/emery-classic.png) | ![classic board on gabbro](screenshots/gabbro-classic.png) |
 
-The focus and grouped designs also show the vehicle's occupancy data if available. In the grouped board it sits after the destination, and gives way when the destination needs the room.
+The focus and grouped designs also show occupancy data if available, as a strip of bars, one per departure of the group in the same order as the times. A taller bar means a fuller vehicle, a short stub means the feed didn't say, so the shape tells you whether waiting for a later departure pays off. In the grouped board the strip follows the destination and gives way when the destination needs the room.
 
 ### Trip
 

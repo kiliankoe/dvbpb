@@ -1,11 +1,12 @@
 import {
-  OCC_W,
   circleInset,
   drawCentered,
   drawOccupancy,
   etaMinutes,
   fitText,
   layout,
+  occupancyLevels,
+  occupancyWidth,
   timeText,
 } from "chrome";
 import S from "strings";
@@ -94,12 +95,12 @@ export default {
     );
     y += 36;
 
-    // occupancy gauge right under the direction — it describes the imminent
-    // vehicle, unlike the later times below; unknown (0) leaves the space
-    // empty
-    const occ = t0 && !t0.cancelled ? t0.occupancy : 0;
+    // occupancy strip under the direction, one bar per departure this screen
+    // names: the countdown above plus the later times below, same order
+    const occ = occupancyLevels(row.times.slice(0, 4));
     if (occ) {
-      drawOccupancy(r, occ, (layout.width - OCC_W) >> 1, y, p.c.fg, p.c.muted);
+      const occW = occupancyWidth(occ.length);
+      drawOccupancy(r, occ, (layout.width - occW) >> 1, y, p.c.fg, p.c.muted);
       y += 18;
     }
 

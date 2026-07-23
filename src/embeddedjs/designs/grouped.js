@@ -1,12 +1,13 @@
 import {
   OCC_H,
-  OCC_W,
   ageText,
   countRows,
   drawCentered,
   drawOccupancy,
   fitText,
   layout,
+  occupancyLevels,
+  occupancyWidth,
   rowInset,
   timeText,
 } from "chrome";
@@ -82,13 +83,13 @@ function drawRow(scr, row, y, inset, selected) {
     );
   }
 
-  // occupancy of the next vehicle, tucked in after the direction when the
-  // leftovers of the text column can hold the gauge; a truncated direction
-  // never leaves room, so the gauge simply stays away
-  const occ = t0 && !cancelled ? t0.occupancy : 0;
+  // occupancy strip, one bar per departure in the same order as the times
+  // below, tucked in after the direction when the text column has room to
+  // spare; a truncated direction never leaves any, so the strip stays away
+  const occ = occupancyLevels(row.times);
   const occX = textX + r.getTextWidth(dir, p.fontBold) + 6;
-  if (occ && occX + OCC_W <= textX + textMax) {
-    // centered on the 18px direction font, gray for the empty figures in
+  if (occ && occX + occupancyWidth(occ.length) <= textX + textMax) {
+    // centered on the 18px direction font, gray for the unknown stubs in
     // both polarities: muted reads on the black board and on the cursor bar
     drawOccupancy(r, occ, occX, dirY + ((18 - OCC_H) >> 1), dirFg, p.c.muted);
   }
