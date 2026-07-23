@@ -23,6 +23,7 @@ export default function createPaint(render) {
     // Bitham is the only jumbo font with letters (the focus countdown
     // shows "1h" beyond an hour), the numeric Leco cuts have none
     fontFocus: new render.Font("Bitham-Bold", 42),
+    fontHuge: new render.Font("Gothic-Bold", 28),
     fontBig: new render.Font("Gothic-Bold", 24),
     fontBold: new render.Font("Gothic-Bold", 18),
     font: new render.Font("Gothic-Regular", 18),
