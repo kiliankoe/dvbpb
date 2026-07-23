@@ -1,4 +1,11 @@
-import { drawCentered, drawHeader, layout, listRows, rowInset } from "chrome";
+import {
+  drawCentered,
+  drawHeader,
+  layout,
+  listRows,
+  nowText,
+  rowInset,
+} from "chrome";
 import S from "strings";
 
 function distText(metres) {
@@ -84,7 +91,7 @@ export default class StopsScreen {
     const r = p.render;
     r.begin();
     r.fillRectangle(p.c.bg, 0, 0, layout.width, layout.height);
-    drawHeader(p, S.nearby, null);
+    drawHeader(p, S.nearby, nowText());
 
     const top = layout.headerHeight + 2;
     if (this.error) {
@@ -135,6 +142,10 @@ export default class StopsScreen {
         }
         y += layout.rowHeight;
       }
+    }
+    if (layout.round) {
+      // clock in the bottom arc, where rows no longer fit
+      drawCentered(p, nowText(), p.fontSmall, p.c.muted, layout.height - 18);
     }
     r.end();
   }
