@@ -96,12 +96,43 @@ const transport = new Transport({
   },
 });
 
-// Select fires on release so holding it can mean something else (the
-// departures screen opens its design picker on a long press).
+// What counts as holding a button rather than pressing it, for Select's long
+// press and for the Up/Down repeat alike. Select fires on release so holding
+// it can mean something else (the departures screen opens its design picker).
 const HOLD_MS = 500;
+// Once a hold passes that bar, Up/Down keep the list moving at a steady rate.
+// No ramp-up, so the scroll reads as one continuous glide.
+const REPEAT_MS = 150;
 const bootTime = Date.now();
 let selectDown = false;
 let selectHold = null;
+let repeatKey = null;
+let repeatTimer = null;
+
+function stopRepeat() {
+  if (repeatTimer) Timer.clear(repeatTimer);
+  repeatTimer = null;
+  repeatKey = null;
+}
+
+function startRepeat(which) {
+  const screen = top();
+  repeatKey = which;
+  // bound to the screen the hold started on: a Back or Select part way
+  // through a hold must not scroll whatever comes up next
+  const step = () => {
+    if (top() === screen) screen.onButton(which);
+  };
+  // an ordinary press outlasts a few frames, so the repeat waits out the
+  // hold bar first — otherwise a single tap would run off by a few rows
+  repeatTimer = Timer.set(() => {
+    // swap the handle before stepping: the one-shot is spent, and a
+    // release arriving after it fired must clear the repeat instead
+    repeatTimer = Timer.repeat(step, REPEAT_MS);
+    step();
+  }, HOLD_MS);
+}
+
 new Button({
   types: ["up", "down", "select", "back"],
   onPush(state, which) {
@@ -130,12 +161,24 @@ new Button({
       }
       return;
     }
-    if (!state) return;
-    // a screen may consume Back (e.g. to cancel its picker)
-    if (which === "back") {
-      if (!top()?.onBack?.()) pop();
-    } else {
+    if (which === "up" || which === "down") {
+      if (!state) {
+        if (repeatKey === which) stopRepeat();
+        return;
+      }
+      // a held key can auto-repeat push events (e.g. the emulator
+      // keyboard); the repeat timer already carries the hold
+      if (repeatKey === which) return;
+      // the other direction losing its hold to this one is fine, a watch
+      // has one finger per button anyway
+      stopRepeat();
       top()?.onButton(which);
+      startRepeat(which);
+      return;
+    }
+    // a screen may consume Back (e.g. to cancel its picker)
+    if (which === "back" && state) {
+      if (!top()?.onBack?.()) pop();
     }
   },
 });

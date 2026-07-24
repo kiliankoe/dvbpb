@@ -113,9 +113,12 @@ export default class DeparturesScreen {
       return;
     }
     const count = this.design.rows(this);
+    const prev = this.cursor;
     if (which === "down") this.cursor = Math.min(count - 1, this.cursor + 1);
     else if (which === "up") this.cursor = Math.max(0, this.cursor - 1);
     else return;
+    // a hold parked against either end has nothing to redraw
+    if (this.cursor === prev) return;
     this.follow();
     this.draw();
   }

@@ -124,9 +124,13 @@ export default class TripScreen {
 
   onButton(which) {
     if (!this.stops) return;
+    const prev = this.scroll;
     if (which === "down") this.scroll = this.clampScroll(this.scroll + 1);
     else if (which === "up") this.scroll = this.clampScroll(this.scroll - 1);
     else return;
+    // a hold parked against either end has nothing to redraw, and the lock
+    // below can only come out the way it went in while the view sits still
+    if (this.scroll === prev) return;
     // Re-derive the lock right here rather than clearing it and waiting for
     // the next tick: a stop passing inside that window would push the vehicle
     // below the middle with the lock still down, losing it for good.
