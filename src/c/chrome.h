@@ -28,6 +28,13 @@ int16_t row_inset(int16_t y, int16_t h);
 int count_rows(int16_t h);
 int list_rows(void);
 
+#ifdef PBL_TOUCH
+// Which row a finger landed on: index into a list of `count` rows of height h
+// whose first drawn row is `first`, or -1 where no row is there — above the
+// top row, past the end, or beyond the `per_screen` rows that fit.
+int row_at(int16_t y, int16_t h, int first, int count, int per_screen);
+#endif
+
 time_t now_seconds(void);
 int eta_minutes(time_t when);
 

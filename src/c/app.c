@@ -7,6 +7,7 @@
 #include "screens/stops.h"
 #include "screens/trip.h"
 #include "strings.h"
+#include "touch.h"
 #include "transport.h"
 
 #define TICK_MS 5000
@@ -42,6 +43,8 @@ void app_mark_dirty(void) {
 }
 
 static Screen *top(void) { return s_depth > 0 ? s_stack[s_depth - 1] : NULL; }
+
+Screen *app_top_screen(void) { return top(); }
 
 static bool stack_contains(const Screen *s) {
   for (int i = 0; i < s_depth; i++) {
@@ -204,12 +207,14 @@ static void updown_released(ClickRecognizerRef r, void *ctx) {
   if (s_repeat_key == click_recognizer_get_button_id(r)) stop_repeat();
 }
 
-static void back_pressed(ClickRecognizerRef r, void *ctx) {
+void app_back(void) {
   // a screen may consume Back (e.g. to cancel its picker)
   Screen *t = top();
   if (t && t->on_back && t->on_back(t)) return;
   pop();
 }
+
+static void back_pressed(ClickRecognizerRef r, void *ctx) { app_back(); }
 
 static void click_config(void *ctx) {
   window_raw_click_subscribe(BUTTON_ID_UP, updown_pressed, updown_released,
@@ -282,6 +287,7 @@ int main(void) {
       .on_error = on_error,
   };
   transport_init(&handlers);
+  touch_init();
 
   // boot: the departures screen doubles as splash while pkjs decides
   set_stack(s_departures, NULL);
@@ -294,6 +300,7 @@ int main(void) {
 
   app_event_loop();
 
+  touch_deinit();
   transport_deinit();
   layer_destroy(s_layer);
   window_destroy(s_window);

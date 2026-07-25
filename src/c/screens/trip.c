@@ -167,6 +167,18 @@ static void tick(Screen *scr) {
   app_mark_dirty();
 }
 
+#ifdef PBL_TOUCH
+// the trip is a timeline to read, not a list to pick from, so a finger only
+// scrolls it — there is no on_tap
+static int scroll_step(Screen *scr) { return layout.row_height; }
+
+// no cursor here to step aside, so a drag is exactly what Up and Down do,
+// including how they release the follow-the-vehicle lock
+static void drag_by(Screen *scr, int dir) {
+  on_button(scr, dir > 0 ? BTN_DOWN : BTN_UP);
+}
+#endif
+
 static void draw(Screen *scr, GContext *ctx) {
   char clock[8];
   now_text(clock, sizeof(clock));
@@ -292,5 +304,9 @@ Screen *trip_screen(void) {
   t.base.on_back = NULL;
   t.base.tick = tick;
   t.base.set_error = set_error;
+#ifdef PBL_TOUCH
+  t.base.scroll_step = scroll_step;
+  t.base.drag_by = drag_by;
+#endif
   return &t.base;
 }

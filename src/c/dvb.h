@@ -117,7 +117,21 @@ typedef struct Screen {
   bool (*on_back)(struct Screen *s);  // true when the screen consumed it
   void (*tick)(struct Screen *s);
   void (*set_error)(struct Screen *s, const char *reason);
+#ifdef PBL_TOUCH
+  // Finger travel worth one step of the view, and the step itself. drag_by
+  // moves the view and leaves the cursor out of it, where Up and Down walk
+  // the cursor and let the view follow along.
+  int (*scroll_step)(struct Screen *s);
+  void (*drag_by)(struct Screen *s, int dir);
+  // NULL where there is nothing to pick — the trip is a timeline to read.
+  void (*on_tap)(struct Screen *s, int16_t y);
+  void (*on_long_press)(struct Screen *s, int16_t y);
+#endif
 } Screen;
 
 // Redraw request from anywhere; the app owns the single window's layer.
 void app_mark_dirty(void);
+// The top of the screen stack, and the Back action in full (a screen may
+// swallow it, otherwise the stack pops). Shared by the button and the sweep.
+Screen *app_top_screen(void);
+void app_back(void);

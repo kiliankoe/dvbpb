@@ -63,6 +63,17 @@ int count_rows(int16_t h) {
 
 int list_rows(void) { return s_list_rows; }
 
+#ifdef PBL_TOUCH
+int row_at(int16_t y, int16_t h, int first, int count, int per_screen) {
+  int16_t top = layout.header_height + 2;
+  if (y < top) return -1;
+  int n = (y - top) / h;
+  if (n >= per_screen) return -1;
+  int i = first + n;
+  return i < count ? i : -1;
+}
+#endif
+
 time_t now_seconds(void) { return time(NULL); }
 
 int eta_minutes(time_t when) {

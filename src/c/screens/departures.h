@@ -13,6 +13,9 @@ bool departures_has_board(void);
 int departures_cursor(void);
 int departures_scroll(void);
 int departures_picking(void);  // -1 when not previewing a design
+// true while a finger scroll has the cursor stepped aside; the boards draw no
+// highlight then
+bool departures_cursor_hidden(void);
 // bumped on every board replacement, so a design can cache derived views
 uint32_t departures_generation(void);
 

@@ -14,6 +14,16 @@ typedef struct {
   void (*item_key)(int i, char *dst, size_t cap);
   bool (*selected)(Selection *out);
   void (*draw_board)(GContext *ctx);
+#ifdef PBL_TOUCH
+  // finger travel worth one step of the view
+  int step;
+  // the row under y, or -1 where the board has nothing there
+  int (*hit_row)(int16_t y);
+  // A design may claim part of the screen for scrolling instead of picking;
+  // returns the step to take, 0 to fall through to hit_row. NULL for boards
+  // that want none of it.
+  int (*tap_step)(int16_t y);
+#endif
 } Design;
 
 #define ITEM_KEY_CAP (LINE_CAP + DIR_CAP + 16)

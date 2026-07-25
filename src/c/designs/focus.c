@@ -13,6 +13,11 @@
 // the design table is what actually keeps it out of those binaries.
 #ifdef HAVE_FOCUS_DESIGN
 
+// where the teaser for the next group sits, and so where the board ends
+static int16_t hint_y(void) {
+  return layout.height - (layout.round ? 34 : 24);
+}
+
 // the Gothic fonts have no ▼, so the scroll hint triangle is drawn by hand
 static void draw_triangle(GContext *ctx, GColor color, int16_t cx,
                           int16_t cy) {
@@ -30,6 +35,25 @@ static int rows(void) {
 
 static int per_screen(void) { return 1; }
 
+#ifdef PBL_TOUCH
+// One departure fills the screen, so a step is worth more here than a row is
+// on the list boards; a finger's worth of travel should still cover a few.
+#define STEP 56
+
+// the board shows one departure, so a tap on it means that one
+static int hit_row(int16_t y) {
+  return y < hint_y() - 4 ? departures_cursor() : -1;
+}
+
+// the teaser names the next group and points at it, so tapping it goes there
+// rather than opening the trip of the one still on screen
+static int tap_step(int16_t y) {
+  const Board *b = departures_board();
+  if (y < hint_y() - 4) return 0;
+  return (b && departures_cursor() + 1 < b->row_count) ? 1 : 0;
+}
+#endif
+
 static void draw_board(GContext *ctx) {
   const Board *b = departures_board();
   int cursor = departures_cursor();
@@ -37,10 +61,10 @@ static void draw_board(GContext *ctx) {
   const BoardRow *row = &b->rows[cursor];
   const DepTime *t0 = row->time_count > 0 ? &row->times[0] : NULL;
 
-  int16_t hint_y = layout.height - (layout.round ? 34 : 24);
+  int16_t hy = hint_y();
   int16_t top = layout.header_height;
   // badge block + direction + later times is ~136px tall; center it
-  int16_t y = top + (hint_y - top - 136) / 2;
+  int16_t y = top + (hy - top - 136) / 2;
   if (y < top + 6) y = top + 6;
 
   int mins = t0 ? eta_minutes(t0->when) : 0;
@@ -137,7 +161,7 @@ static void draw_board(GContext *ctx) {
     snprintf(nt, sizeof(nt), "  %s", one);
   }
   int max_w =
-      layout.width - 2 * (layout.inset + circle_inset(hint_y, hint_y + 16)) - 14;
+      layout.width - 2 * (layout.inset + circle_inset(hy, hy + 16)) - 14;
   char head[LINE_CAP + DIR_CAP + 4];
   snprintf(head, sizeof(head), "%s  %s", n->line, n->direction);
   char text[LINE_CAP + DIR_CAP + 24];
@@ -146,8 +170,8 @@ static void draw_board(GContext *ctx) {
   strncat(text, nt, sizeof(text) - strlen(text) - 1);
   int w = text_width(text, paint.small);
   int16_t x0 = (layout.width - w - 14) / 2;
-  draw_triangle(ctx, paint.muted, x0 + 4, hint_y + 5);
-  draw_text_at(ctx, text, paint.small, paint.muted, x0 + 14, hint_y);
+  draw_triangle(ctx, paint.muted, x0 + 4, hy + 5);
+  draw_text_at(ctx, text, paint.small, paint.muted, x0 + 14, hy);
 }
 
 const Design design_focus = {
@@ -158,6 +182,11 @@ const Design design_focus = {
     .item_key = group_item_key,
     .selected = group_selected,
     .draw_board = draw_board,
+#ifdef PBL_TOUCH
+    .step = STEP,
+    .hit_row = hit_row,
+    .tap_step = tap_step,
+#endif
 };
 
 #endif  // HAVE_FOCUS_DESIGN

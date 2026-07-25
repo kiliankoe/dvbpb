@@ -69,6 +69,13 @@ static int rows(void) {
 
 static int per_screen(void) { return count_rows(ROW_H); }
 
+#ifdef PBL_TOUCH
+static int hit_row(int16_t y) {
+  sync_flat();
+  return row_at(y, ROW_H, departures_scroll(), s_flat_count, per_screen());
+}
+#endif
+
 static void item_key(int i, char *dst, size_t cap) {
   sync_flat();
   if (i < 0 || i >= s_flat_count) {
@@ -111,7 +118,7 @@ static void draw_board(GContext *ctx) {
     if (inset < 0) break;
     const BoardRow *row = flat_row(i);
     const DepTime *t = flat_time(i);
-    bool sel = i == departures_cursor();
+    bool sel = !departures_cursor_hidden() && i == departures_cursor();
     // the chip runs to the display edge; on round screens the visible part
     // starts at the circle, so only the text needs the inset
     int16_t badge_end = inset + col_w + 10;
@@ -159,4 +166,8 @@ const Design design_classic = {
     .item_key = item_key,
     .selected = selected,
     .draw_board = draw_board,
+#ifdef PBL_TOUCH
+    .step = ROW_H,
+    .hit_row = hit_row,
+#endif
 };

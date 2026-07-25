@@ -13,6 +13,9 @@ static struct {
   const char *error;
   int cursor;
   int top;
+  // A finger scrolls the list itself, so the cursor — a button-input idea —
+  // steps aside until a button asks for it back.
+  bool cursor_hidden;
   void (*on_select)(const Stop *);
   void (*on_toggle_fav)(const Stop *);
 } s;
@@ -48,11 +51,13 @@ static void follow(void) {
 }
 
 void stops_set(const Stop *list, int count, int total) {
-  // a favourite toggle re-sends the list reordered; keep the cursor on the
-  // stop it was on
+  // a favourite toggle re-sends the list reordered; hold position on the stop
+  // that anchors the view — the cursor normally, the top visible row while
+  // the cursor is hidden
+  int anchor = s.cursor_hidden ? s.top : s.cursor;
   char prev_id[STOP_ID_CAP] = "";
-  if (s.loaded && s.cursor < s.count) {
-    strncpy(prev_id, s.stops[s.cursor].id, STOP_ID_CAP - 1);
+  if (s.loaded && anchor < s.count) {
+    strncpy(prev_id, s.stops[anchor].id, STOP_ID_CAP - 1);
     prev_id[STOP_ID_CAP - 1] = '\0';
   }
 
@@ -73,12 +78,19 @@ void stops_set(const Stop *list, int count, int total) {
     }
   }
   if (idx < 0) {
-    idx = s.cursor;
+    idx = anchor;
     if (idx > count - 1) idx = count - 1;
     if (idx < 0) idx = 0;
   }
-  s.cursor = idx;
-  follow();
+  if (s.cursor_hidden) {
+    int max = count - list_rows();
+    if (idx > max) idx = max;
+    if (idx < 0) idx = 0;
+    s.top = idx;
+  } else {
+    s.cursor = idx;
+    follow();
+  }
   app_mark_dirty();
 }
 
@@ -91,6 +103,21 @@ static void set_error(Screen *scr, const char *reason) {
 
 static void on_button(Screen *scr, ButtonAction which) {
   if (s.count == 0) return;
+#ifdef PBL_TOUCH
+  // Nothing on screen is selected after a finger scroll, so the first press of
+  // any button only brings the cursor back, to the middle of the view where
+  // the eye already is. Opening or favouriting a stop the user cannot see
+  // would be worse than costing them one press.
+  if (s.cursor_hidden) {
+    int rows = list_rows();
+    if (rows > s.count - s.top) rows = s.count - s.top;
+    s.cursor = s.top + rows / 2;
+    if (s.cursor > s.count - 1) s.cursor = s.count - 1;
+    s.cursor_hidden = false;
+    app_mark_dirty();
+    return;
+  }
+#endif
   const Stop *stop = &s.stops[s.cursor];
   if (which == BTN_SELECT) {
     if (s.on_select) s.on_select(stop);
@@ -108,6 +135,51 @@ static void on_button(Screen *scr, ButtonAction which) {
   follow();
   app_mark_dirty();
 }
+
+#ifdef PBL_TOUCH
+static int scroll_step(Screen *scr) { return layout.row_height; }
+
+static void drag_by(Screen *scr, int dir) {
+  int max = s.count - list_rows();
+  if (max < 0) max = 0;
+  int t = s.top + dir;
+  if (t > max) t = max;
+  if (t < 0) t = 0;
+  // a drag parked against either end changes nothing, and should not blank the
+  // cursor on a list too short to scroll at all
+  if (t == s.top) return;
+  s.top = t;
+  s.cursor_hidden = true;
+  app_mark_dirty();
+}
+
+static int hit_row(int16_t y) {
+  if (s.count == 0) return -1;
+  return row_at(y, layout.row_height, s.top, s.count, list_rows());
+}
+
+// A tap selects what it lands on rather than walking the cursor there first.
+// It does put the cursor on that row, so backing out lands where you left off
+// and the highlight marks the stop you just came from.
+static void on_tap(Screen *scr, int16_t y) {
+  int i = hit_row(y);
+  if (i < 0) return;
+  s.cursor = i;
+  s.cursor_hidden = false;
+  follow();
+  if (s.on_select) s.on_select(&s.stops[i]);
+}
+
+static void on_long_press(Screen *scr, int16_t y) {
+  int i = hit_row(y);
+  if (i < 0) return;
+  s.cursor = i;
+  s.cursor_hidden = false;
+  follow();
+  app_mark_dirty();
+  if (s.on_toggle_fav) s.on_toggle_fav(&s.stops[i]);
+}
+#endif
 
 static void draw(Screen *scr, GContext *ctx) {
   char clock[8];
@@ -128,7 +200,7 @@ static void draw(Screen *scr, GContext *ctx) {
       int16_t inset = row_inset(y, layout.row_height);
       if (inset < 0) break;
       const Stop *stop = &s.stops[i];
-      bool selected = i == s.cursor;
+      bool selected = !s.cursor_hidden && i == s.cursor;
       if (selected)
         fill(ctx, paint.fg, 0, y, layout.width, layout.row_height);
       GColor fg = selected ? paint.bg : paint.fg;
@@ -168,6 +240,12 @@ Screen *stops_screen(void) {
   s.base.on_back = NULL;
   s.base.tick = tick;
   s.base.set_error = set_error;
+#ifdef PBL_TOUCH
+  s.base.scroll_step = scroll_step;
+  s.base.drag_by = drag_by;
+  s.base.on_tap = on_tap;
+  s.base.on_long_press = on_long_press;
+#endif
   return &s.base;
 }
 
