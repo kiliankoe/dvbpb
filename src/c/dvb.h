@@ -94,6 +94,14 @@ typedef struct {
   time_t when;
 } Selection;
 
+// The focus board needs ~136 px between the header and the scroll hint, which
+// only the two large screens have; the rest ship grouped and classic. Stated
+// as an allowlist so a platform added later leaves it out until someone has
+// looked at whether it fits.
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
+#define HAVE_FOCUS_DESIGN 1
+#endif
+
 typedef enum {
   BTN_UP,
   BTN_DOWN,

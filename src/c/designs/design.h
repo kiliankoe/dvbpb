@@ -20,8 +20,8 @@ typedef struct {
 
 extern const Design design_grouped;
 extern const Design design_classic;
-// focus needs more vertical room than flint has; see designs/focus.c
-#ifndef PBL_PLATFORM_FLINT
+// see HAVE_FOCUS_DESIGN in dvb.h
+#ifdef HAVE_FOCUS_DESIGN
 extern const Design design_focus;
 #endif
 

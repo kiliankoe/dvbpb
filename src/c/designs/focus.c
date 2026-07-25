@@ -8,9 +8,10 @@
 // One departure filling the screen: big badge and countdown, direction, the
 // group's later times, and the next group teased at the bottom.
 //
-// The block needs ~136 px between the header and the scroll hint, which
-// flint's 144x168 screen cannot seat — it ships grouped and classic only.
-#ifndef PBL_PLATFORM_FLINT
+// Compiled out where the block does not fit; see HAVE_FOCUS_DESIGN in dvb.h.
+// The SDK links without --gc-sections, so guarding the body rather than just
+// the design table is what actually keeps it out of those binaries.
+#ifdef HAVE_FOCUS_DESIGN
 
 // the Gothic fonts have no ▼, so the scroll hint triangle is drawn by hand
 static void draw_triangle(GContext *ctx, GColor color, int16_t cx,
@@ -159,4 +160,4 @@ const Design design_focus = {
     .draw_board = draw_board,
 };
 
-#endif  // PBL_PLATFORM_FLINT
+#endif  // HAVE_FOCUS_DESIGN

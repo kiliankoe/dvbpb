@@ -38,10 +38,16 @@ int16_t circle_inset(int16_t y_top, int16_t y_bottom) {
   return s_radius - isqrt(s_radius * s_radius - d * d) + 2;
 }
 
+// Narrowest row still worth drawing: a badge, a shortened destination and a
+// countdown need roughly this much. An absolute figure rather than a fraction
+// of the display, because those three have absolute widths — scaling it would
+// cost gabbro its bottom row while still cutting chalk short.
+#define MIN_ROW_WIDTH 110
+
 int16_t row_inset(int16_t y, int16_t h) {
   if (y + h > layout.height) return -1;
   int16_t inset = layout.inset + circle_inset(y, y + h);
-  if (layout.width - 2 * inset < 130) return -1;
+  if (layout.width - 2 * inset < MIN_ROW_WIDTH) return -1;
   return inset;
 }
 

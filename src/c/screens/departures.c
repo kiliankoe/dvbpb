@@ -11,7 +11,7 @@
 // previews each design with the live board; the choice persists on-watch.
 static const Design *const DESIGNS[] = {
     &design_grouped,
-#ifndef PBL_PLATFORM_FLINT
+#ifdef HAVE_FOCUS_DESIGN
     &design_focus,
 #endif
     &design_classic,

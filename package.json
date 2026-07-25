@@ -17,7 +17,10 @@
     "targetPlatforms": [
       "emery",
       "gabbro",
-      "flint"
+      "flint",
+      "basalt",
+      "chalk",
+      "diorite"
     ],
     "watchapp": {
       "watchface": false
