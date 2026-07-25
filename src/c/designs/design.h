@@ -19,8 +19,11 @@ typedef struct {
 #define ITEM_KEY_CAP (LINE_CAP + DIR_CAP + 16)
 
 extern const Design design_grouped;
-extern const Design design_focus;
 extern const Design design_classic;
+// focus needs more vertical room than flint has; see designs/focus.c
+#ifndef PBL_PLATFORM_FLINT
+extern const Design design_focus;
+#endif
 
 // Shared by the designs whose rows are the wire's grouped rows (one row per
 // line + direction).

@@ -9,8 +9,13 @@
 
 // The board's look is a user choice: long-press Select opens a picker that
 // previews each design with the live board; the choice persists on-watch.
-static const Design *const DESIGNS[] = {&design_grouped, &design_focus,
-                                        &design_classic};
+static const Design *const DESIGNS[] = {
+    &design_grouped,
+#ifndef PBL_PLATFORM_FLINT
+    &design_focus,
+#endif
+    &design_classic,
+};
 #define DESIGN_COUNT ((int)ARRAY_LENGTH(DESIGNS))
 
 static struct {
