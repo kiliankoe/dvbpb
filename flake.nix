@@ -21,7 +21,7 @@
         in
         {
           # mkShellNoCC: nix's cc wrapper exports CC/STRINGS/... which override
-          # the SDK's arm-none-eabi toolchain in waf and Moddable makefiles.
+          # the SDK's arm-none-eabi toolchain in waf.
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
               python3

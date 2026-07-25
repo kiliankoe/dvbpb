@@ -11,12 +11,13 @@
   "pebble": {
     "displayName": "DVB",
     "uuid": "e3229d80-4dfc-4714-9ee3-37ad5b64cbdc",
-    "projectType": "moddable",
+    "projectType": "native",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
       "emery",
-      "gabbro"
+      "gabbro",
+      "flint"
     ],
     "watchapp": {
       "watchface": false
@@ -30,7 +31,8 @@
       "TOTAL",
       "ERROR",
       "STOP_NAME",
-      "ROWS"
+      "ROWS",
+      "READY"
     ],
     "resources": {
       "media": []
