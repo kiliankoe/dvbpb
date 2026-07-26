@@ -14,27 +14,20 @@ The cursor belongs to the buttons. A finger scrolls the list itself and the high
 
 ## Screenshots
 
-### Departure board
+|         | Grouped                                                      | Focus                                                  | Classic                                                      | Trip                                                  |
+| ------- | ------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------- |
+| emery   | ![grouped board on emery](screenshots/emery-grouped.png)     | ![focus board on emery](screenshots/emery-focus.png)   | ![classic board on emery](screenshots/emery-classic.png)     | ![trip view on emery](screenshots/emery-trip.png)     |
+| gabbro  | ![grouped board on gabbro](screenshots/gabbro-grouped.png)   | ![focus board on gabbro](screenshots/gabbro-focus.png) | ![classic board on gabbro](screenshots/gabbro-classic.png)   | ![trip view on gabbro](screenshots/gabbro-trip.png)   |
+| chalk   | ![grouped board on chalk](screenshots/chalk-grouped.png)     | —                                                      | ![classic board on chalk](screenshots/chalk-classic.png)     | ![trip view on chalk](screenshots/chalk-trip.png)     |
+| basalt  | ![grouped board on basalt](screenshots/basalt-grouped.png)   | —                                                      | ![classic board on basalt](screenshots/basalt-classic.png)   | ![trip view on basalt](screenshots/basalt-trip.png)   |
+| diorite | ![grouped board on diorite](screenshots/diorite-grouped.png) | —                                                      | ![classic board on diorite](screenshots/diorite-classic.png) | ![trip view on diorite](screenshots/diorite-trip.png) |
+| flint   | ![grouped board on flint](screenshots/flint-grouped.png)     | —                                                      | ![classic board on flint](screenshots/flint-classic.png)     | ![trip view on flint](screenshots/flint-trip.png)     |
 
-|         | emery                                                    | gabbro                                                     | chalk                                                    | basalt                                                     | diorite                                                      | flint                                                    |
-| ------- | -------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------- |
-| Grouped | ![grouped board on emery](screenshots/emery-grouped.png) | ![grouped board on gabbro](screenshots/gabbro-grouped.png) | ![grouped board on chalk](screenshots/chalk-grouped.png) | ![grouped board on basalt](screenshots/basalt-grouped.png) | ![grouped board on diorite](screenshots/diorite-grouped.png) | ![grouped board on flint](screenshots/flint-grouped.png) |
-| Focus   | ![focus board on emery](screenshots/emery-focus.png)     | ![focus board on gabbro](screenshots/gabbro-focus.png)     | —                                                        | —                                                          | —                                                            | —                                                        |
-| Classic | ![classic board on emery](screenshots/emery-classic.png) | ![classic board on gabbro](screenshots/gabbro-classic.png) | ![classic board on chalk](screenshots/chalk-classic.png) | ![classic board on basalt](screenshots/basalt-classic.png) | ![classic board on diorite](screenshots/diorite-classic.png) | ![classic board on flint](screenshots/flint-classic.png) |
-
-The focus design wants about 136 px between the header and the scroll hint, which only emery and gabbro have. The smaller screens offer grouped and classic, and focus is compiled out of their binaries rather than offered and cramped.
+In the trip column the vehicle is a few stops short of the boarding stop, which is the band in the line's color.
 
 The focus and grouped designs also show occupancy data if available, as a strip of bars, one per departure of the group in the same order as the times. A taller bar means a fuller vehicle, a short stub means the feed didn't say, so the shape tells you whether waiting for a later departure pays off. In the grouped board the strip follows the destination and gives way when the destination needs the room.
 
 diorite and flint have one bit per pixel, so every accent collapses to white and the shapes carry the meaning instead: line badges invert with the row they sit on, and the stretch of the trip timeline the vehicle hasn't reached is dashed rather than dimmed.
-
-### Trip
-
-The vehicle is a few stops short of the boarding stop, which is the band in the line's color.
-
-| emery                                             | gabbro                                              | chalk                                             | basalt                                              | diorite                                               | flint                                             |
-| ------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
-| ![trip view on emery](screenshots/emery-trip.png) | ![trip view on gabbro](screenshots/gabbro-trip.png) | ![trip view on chalk](screenshots/chalk-trip.png) | ![trip view on basalt](screenshots/basalt-trip.png) | ![trip view on diorite](screenshots/diorite-trip.png) | ![trip view on flint](screenshots/flint-trip.png) |
 
 ## Architecture
 
