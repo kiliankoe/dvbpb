@@ -12,12 +12,12 @@ Select on a departure opens the vehicle's whole trip, showing its current positi
 
 |         | Grouped                                                      | Focus                                                  | Classic                                                      | Trip                                                  |
 | ------- | ------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------- |
-| emery   | ![grouped board on emery](screenshots/emery-grouped.png)     | ![focus board on emery](screenshots/emery-focus.png)   | ![classic board on emery](screenshots/emery-classic.png)     | ![trip view on emery](screenshots/emery-trip.png)     |
-| gabbro  | ![grouped board on gabbro](screenshots/gabbro-grouped.png)   | ![focus board on gabbro](screenshots/gabbro-focus.png) | ![classic board on gabbro](screenshots/gabbro-classic.png)   | ![trip view on gabbro](screenshots/gabbro-trip.png)   |
-| chalk   | ![grouped board on chalk](screenshots/chalk-grouped.png)     | —                                                      | ![classic board on chalk](screenshots/chalk-classic.png)     | ![trip view on chalk](screenshots/chalk-trip.png)     |
-| basalt  | ![grouped board on basalt](screenshots/basalt-grouped.png)   | —                                                      | ![classic board on basalt](screenshots/basalt-classic.png)   | ![trip view on basalt](screenshots/basalt-trip.png)   |
-| diorite | ![grouped board on diorite](screenshots/diorite-grouped.png) | —                                                      | ![classic board on diorite](screenshots/diorite-classic.png) | ![trip view on diorite](screenshots/diorite-trip.png) |
-| flint   | ![grouped board on flint](screenshots/flint-grouped.png)     | —                                                      | ![classic board on flint](screenshots/flint-classic.png)     | ![trip view on flint](screenshots/flint-trip.png)     |
+| emery   | ![grouped board on emery](screenshots/emery_grouped.png)     | ![focus board on emery](screenshots/emery_focus.png)   | ![classic board on emery](screenshots/emery_classic.png)     | ![trip view on emery](screenshots/emery_trip.png)     |
+| gabbro  | ![grouped board on gabbro](screenshots/gabbro_grouped.png)   | ![focus board on gabbro](screenshots/gabbro_focus.png) | ![classic board on gabbro](screenshots/gabbro_classic.png)   | ![trip view on gabbro](screenshots/gabbro_trip.png)   |
+| chalk   | ![grouped board on chalk](screenshots/chalk_grouped.png)     | —                                                      | ![classic board on chalk](screenshots/chalk_classic.png)     | ![trip view on chalk](screenshots/chalk_trip.png)     |
+| basalt  | ![grouped board on basalt](screenshots/basalt_grouped.png)   | —                                                      | ![classic board on basalt](screenshots/basalt_classic.png)   | ![trip view on basalt](screenshots/basalt_trip.png)   |
+| diorite | ![grouped board on diorite](screenshots/diorite_grouped.png) | —                                                      | ![classic board on diorite](screenshots/diorite_classic.png) | ![trip view on diorite](screenshots/diorite_trip.png) |
+| flint   | ![grouped board on flint](screenshots/flint_grouped.png)     | —                                                      | ![classic board on flint](screenshots/flint_classic.png)     | ![trip view on flint](screenshots/flint_trip.png)     |
 
 In the trip column the vehicle is a few stops short of the boarding stop, which is the band in the line's color.
 
