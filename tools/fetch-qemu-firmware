@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Replace the Pebble SDK's emulator firmware with a current PebbleOS CI
-# build. The stock SDK 4.17 images predate the 2026-07-03 fix for
-# moddable_createMachine's heap sizing, capping the JS machine at ~32 KB
-# regardless of what mdbl.c requests. Requires the GitHub CLI (gh).
+# build. Requires the GitHub CLI (gh).
+#
+# Written when the watch side ran on Moddable XS: the stock SDK 4.17 images
+# predate the 2026-07-03 fix for moddable_createMachine's heap sizing, which
+# capped the JS machine at ~32 KB. The app is plain C now and no longer needs
+# that fix, but current images are still what these emulators are tested on.
 #
 # Originals are kept as *.orig next to the replaced files.
 set -euo pipefail

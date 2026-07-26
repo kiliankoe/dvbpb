@@ -1,7 +1,7 @@
 // Wire protocol between pkjs and the watch. Each response is a SINGLE
-// AppMessage with rows packed into one delimited string: the Alloy runtime
-// keeps only one pending inbound message, so back-to-back messages overwrite
-// each other before the watch JS reads them. Buffers are 8 KB, plenty.
+// AppMessage with rows packed into one delimited string: only one message is
+// in flight at a time and each round trip is slow, so sending a whole board
+// or trip in one go beats a message per row.
 
 // ASCII record/unit/group separators — they can't appear in stop or line
 // names. TS separates the departure times within one grouped row.
@@ -42,7 +42,7 @@ var OCC = { SHIFT: 2, MASK: 3 };
 var OCC_CODES = { ManySeats: 1, FewSeats: 2, StandingOnly: 3 };
 
 // Errors cross the wire as codes; the watch owns the (localized) texts —
-// keep in sync with the table in src/embeddedjs/ui/strings.js.
+// keep in sync with the table in src/c/strings.c.
 var ERR = {
   SERVER: 1,
   NETWORK: 2,

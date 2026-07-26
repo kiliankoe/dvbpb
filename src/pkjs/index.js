@@ -260,16 +260,14 @@ function sendTrip(ref) {
   );
 }
 
-// The Alloy runtime blocks watch-side write() until the phone answers its
-// ready message (key 15025). Announce on both pkjs ready and on request, so
-// the handshake survives either side launching first.
-var ALLOY_READY_KEY = "15025";
-
+// The phone ACKs AppMessages at the transport layer before this JS is even
+// running, so anything the watch sends in that window is silently dropped.
+// The watch therefore holds its commands until it hears READY. Announce on
+// both pkjs ready and on request, so the handshake survives either side
+// launching first.
 function announceReady() {
-  var msg = {};
-  msg[ALLOY_READY_KEY] = 1;
   Pebble.sendAppMessage(
-    msg,
+    { READY: 1 },
     function () {},
     function () {}
   );
@@ -281,7 +279,7 @@ Pebble.addEventListener("ready", function () {
 
 Pebble.addEventListener("appmessage", function (e) {
   var p = e.payload;
-  if (p[ALLOY_READY_KEY] !== undefined) {
+  if (p.READY !== undefined) {
     announceReady();
     return;
   }

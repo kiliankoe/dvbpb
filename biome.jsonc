@@ -11,16 +11,16 @@
     "indentWidth": 2,
     "lineWidth": 80
   },
-  // Host objects: Pebble is the phone's PebbleKit JS bridge, device and watch
-  // come from the Moddable XS runtime on the watch itself.
-  "javascript": { "globals": ["Pebble", "device", "watch"] },
+  // Pebble is the phone's PebbleKit JS bridge, injected by the host.
+  "javascript": { "globals": ["Pebble"] },
   "linter": {
     "rules": {
       "preset": "recommended",
-      // An import the ESM conversion dropped still bundles fine and only
-      // blows up at runtime, which is worth maintaining a globals list for.
+      // A missing require() still bundles fine and only blows up on the
+      // phone, which is worth maintaining a globals list for.
       "correctness": { "noUndeclaredVariables": "error" },
-      // Both runtimes are memory-tight and the code concatenates on purpose.
+      // The phone's engine is memory-tight and the code concatenates on
+      // purpose.
       "style": { "useTemplate": "off" }
     }
   },
