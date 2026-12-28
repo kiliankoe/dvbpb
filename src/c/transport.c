@@ -175,7 +175,8 @@ static void dequeue(void) {
 static void outbox_sent(DictionaryIterator *it, void *ctx) {
   if (s_probe_in_flight) {
     s_probe_in_flight = false;
-    return;  // an unanswered probe just means pkjs is not up yet
+    pump();  // held back while the probe was settling
+    return;
   }
   dequeue();
 }
@@ -184,7 +185,8 @@ static void outbox_failed(DictionaryIterator *it, AppMessageResult reason,
                           void *ctx) {
   if (s_probe_in_flight) {
     s_probe_in_flight = false;
-    return;  // the probe timer carries the next attempt
+    pump();  // until READY this is a no-op and the probe timer tries again
+    return;
   }
   // one retry, then drop it rather than stalling the queue
   s_in_flight = false;
@@ -219,7 +221,8 @@ static void phone_ready(void) {
     app_timer_cancel(s_probe);
     s_probe = NULL;
   }
-  s_probe_in_flight = false;
+  // READY can overtake the ack of the probe that asked for it. The probe stays
+  // in flight until then, or its ack would dequeue a command never sent.
   pump();
 }
 
