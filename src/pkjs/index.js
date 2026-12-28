@@ -55,23 +55,23 @@ var FALLBACK_STOPS = [
   },
 ];
 
-function loadFavorites() {
+function loadJson(key, fallback) {
   try {
-    return JSON.parse(localStorage.getItem("favorites")) || [];
+    return JSON.parse(localStorage.getItem(key)) || fallback;
   } catch (_e) {
-    return [];
+    return fallback;
   }
 }
 
-function saveFavorites(favs) {
+function saveJson(key, value) {
   try {
-    localStorage.setItem("favorites", JSON.stringify(favs));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch (_e) {}
 }
 
 function sendStops(nearby, gk) {
   lastStopsCtx = { nearby: nearby, gk: gk };
-  var merged = favorites.merge(loadFavorites(), nearby, gk);
+  var merged = favorites.merge(loadJson("favorites", []), nearby, gk);
   merged.slice(0, 10).forEach(function (s) {
     knownStops[s.id] = s;
   });
@@ -117,20 +117,6 @@ function sendError(err, ref) {
   send([protocol.errorMessage(err, ref)]);
 }
 
-function loadLastStop() {
-  try {
-    return JSON.parse(localStorage.getItem("lastStop"));
-  } catch (_e) {
-    return null;
-  }
-}
-
-function saveLastStop(stop) {
-  try {
-    localStorage.setItem("lastStop", JSON.stringify(stop));
-  } catch (_e) {}
-}
-
 function sendDepartures(stopid) {
   // over-fetch: grouping by line+direction collapses many raw departures
   http.postJson(dm.request(stopid, { limit: 60 }), function (err, json) {
@@ -144,7 +130,7 @@ function sendDepartures(stopid) {
     lastBoard = { stopid: String(stopid), departures: board.departures };
     send([protocol.boardMessage(board, stopid, 15)]);
 
-    var previous = loadLastStop();
+    var previous = loadJson("lastStop", null);
     var known = knownStops[stopid];
     var entry = { id: String(stopid), name: board.stop };
     if (known) {
@@ -154,7 +140,7 @@ function sendDepartures(stopid) {
       entry.easting = previous.easting;
       entry.northing = previous.northing;
     }
-    saveLastStop(entry);
+    saveJson("lastStop", entry);
   });
 }
 
@@ -194,7 +180,7 @@ function getLocation(cb) {
 }
 
 function smartEntry() {
-  var last = loadLastStop();
+  var last = loadJson("lastStop", null);
   getLocation(function (gk) {
     if (gk && last && last.easting) {
       var dx = gk.easting - last.easting;
@@ -210,7 +196,7 @@ function smartEntry() {
 function toggleFavorite(stopid) {
   var stop = knownStops[stopid];
   if (!stop) return;
-  saveFavorites(favorites.toggle(loadFavorites(), stop));
+  saveJson("favorites", favorites.toggle(loadJson("favorites", []), stop));
   sendStops(lastStopsCtx.nearby, lastStopsCtx.gk);
 }
 
