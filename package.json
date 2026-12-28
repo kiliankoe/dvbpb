@@ -43,6 +43,17 @@
     ],
     "resources": {
       "media": []
-    }
+    },
+    "usesPermissions": [
+      "Location",
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "webapi.vvo-online.de"
+          ]
+        }
+      }
+    ]
   }
 }
