@@ -1,5 +1,4 @@
 #include "design.h"
-#include <string.h>
 #include "../chrome.h"
 #include "../palette.h"
 #include "../screens/departures.h"
@@ -21,19 +20,15 @@ bool group_selected(Selection *out) {
   if (row->time_count == 0) return false;
   // selecting a group means following its very next trip; cancelled ones have
   // no vehicle to follow
-  const DepTime *t = &row->times[0];
+  int slot = 0;
   for (int i = 0; i < row->time_count; i++) {
     if (!row->times[i].cancelled) {
-      t = &row->times[i];
+      slot = i;
       break;
     }
   }
-  strncpy(out->line, row->line, LINE_CAP - 1);
-  out->line[LINE_CAP - 1] = '\0';
-  strncpy(out->direction, row->direction, DIR_CAP - 1);
-  out->direction[DIR_CAP - 1] = '\0';
-  out->mot = row->mot;
-  out->when = t->when;
+  out->row = *row;
+  out->slot = slot;
   return true;
 }
 

@@ -118,9 +118,13 @@ static void toggle_fav(const Stop *stop) {
   transport_request_toggle_fav(stop->id);
 }
 
-static void select_departure(const Selection *sel) {
+static void follow_departure(const Selection *sel) {
   trip_reset(sel);
   transport_request_trip(sel);
+}
+
+static void select_departure(const Selection *sel) {
+  follow_departure(sel);
   push(s_trip);
 }
 
@@ -279,6 +283,7 @@ int main(void) {
   s_trip = trip_screen();
   departures_set_callback(select_departure);
   stops_set_callbacks(select_stop, toggle_fav);
+  trip_set_callback(follow_departure);
 
   static const TransportHandlers handlers = {
       .on_board = on_board,

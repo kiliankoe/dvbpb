@@ -7,12 +7,13 @@
 #include "dvb.h"
 
 // Touch mirrors the buttons rather than replacing them: a drag scrolls the
-// list, a tap picks what it lands on, a hold does what holding Select does,
-// and a sweep left to right goes back. The watch delivers nothing but
-// touchdown, position updates and liftoff — there is no system recogniser —
-// so the gestures are derived here and fed to the same screen methods the
-// buttons drive. Liftoff's coordinates are not to be trusted, so the last
-// position seen while down is what a tap or a sweep is judged on.
+// list, a tap picks what it lands on or, with nothing to pick, acts as Select,
+// a hold does what holding Select does, and a sweep left to right goes back.
+// The watch delivers nothing but touchdown, position updates and liftoff —
+// there is no system recogniser — so the gestures are derived here and fed to
+// the same screen methods the buttons drive. Liftoff's coordinates are not to
+// be trusted, so the last position seen while down is what a tap or a sweep is
+// judged on.
 //
 // A finger never lands as still as a button press: travel within SLOP stays a
 // tap, and the first move past it settles whether this touch is a scroll or a

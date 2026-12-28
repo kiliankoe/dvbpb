@@ -3,6 +3,9 @@
 
 Screen *trip_screen(void);
 
+// Called when the user moves on to another departure of the followed group.
+void trip_set_callback(void (*on_select)(const Selection *sel));
+
 void trip_reset(const Selection *sel);
 void trip_set(const TripStop *stops, int count);
 

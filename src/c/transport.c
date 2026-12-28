@@ -401,8 +401,9 @@ void transport_request_nearby(void) { enqueue(CMD_GET_NEARBY, 0, NULL); }
 void transport_request_init(void) { enqueue(CMD_INIT, 0, NULL); }
 
 void transport_request_trip(const Selection *sel) {
-  snprintf(s_trip_ref, sizeof(s_trip_ref), "%s%c%s%c%ld", sel->line, US,
-           sel->direction, US, (long)sel->when);
+  const BoardRow *row = &sel->row;
+  snprintf(s_trip_ref, sizeof(s_trip_ref), "%s%c%s%c%ld", row->line, US,
+           row->direction, US, (long)row->times[sel->slot].when);
   enqueue(CMD_GET_TRIP, MESSAGE_KEY_TRIP_REF, s_trip_ref);
 }
 

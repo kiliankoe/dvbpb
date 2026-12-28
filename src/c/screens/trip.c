@@ -9,6 +9,8 @@
 // whose departure time has passed — the API has no explicit vehicle
 // position). The requested stop is the banded row.
 
+#define PILL_MS 3000
+
 static struct {
   Screen base;
   Selection ref;
@@ -19,6 +21,10 @@ static struct {
   const char *error;
   int scroll;
   bool locked;
+  // Names the departure after a switch: the view opens at the vehicle, so the
+  // boarding stop and its countdown may be off screen.
+  AppTimer *pill;
+  void (*on_select)(const Selection *);
 } t;
 
 // Rounded up: a stop 30 s out reads "1'"; once the time passes, the caller
@@ -111,7 +117,42 @@ static void keep_centered(void) {
   if (t.locked && row > mid) t.scroll = clamp_scroll(passed - mid);
 }
 
+static void pill_expired(void *ctx) {
+  t.pill = NULL;
+  app_mark_dirty();
+}
+
+static void hide_pill(void) {
+  if (t.pill) app_timer_cancel(t.pill);
+  t.pill = NULL;
+}
+
+// The group's next departure still worth following, wrapping around to the
+// soonest; the current one when there is no other.
+static int next_slot(void) {
+  const BoardRow *row = &t.ref.row;
+  for (int i = 1; i < row->time_count; i++) {
+    int slot = (t.ref.slot + i) % row->time_count;
+    const DepTime *dep = &row->times[slot];
+    if (!dep->cancelled && dep->when > now_seconds()) return slot;
+  }
+  return t.ref.slot;
+}
+
+static void select_next(void) {
+  int slot = next_slot();
+  if (slot != t.ref.slot) {
+    Selection next = t.ref;
+    next.slot = slot;
+    t.on_select(&next);
+  }
+  hide_pill();
+  t.pill = app_timer_register(PILL_MS, pill_expired, NULL);
+  app_mark_dirty();
+}
+
 void trip_reset(const Selection *sel) {
+  hide_pill();
   t.ref = *sel;
   t.has_ref = true;
   t.count = 0;
@@ -146,6 +187,10 @@ static void set_error(Screen *scr, const char *reason) {
 }
 
 static void on_button(Screen *scr, ButtonAction which) {
+  if (which == BTN_SELECT) {
+    select_next();
+    return;
+  }
   if (!t.loaded) return;
   int prev = t.scroll;
   if (which == BTN_DOWN) t.scroll = clamp_scroll(t.scroll + 1);
@@ -168,8 +213,6 @@ static void tick(Screen *scr) {
 }
 
 #ifdef PBL_TOUCH
-// the trip is a timeline to read, not a list to pick from, so a finger only
-// scrolls it — there is no on_tap
 static int scroll_step(Screen *scr) { return layout.row_height; }
 
 // no cursor here to step aside, so a drag is exactly what Up and Down do,
@@ -177,17 +220,44 @@ static int scroll_step(Screen *scr) { return layout.row_height; }
 static void drag_by(Screen *scr, int dir) {
   on_button(scr, dir > 0 ? BTN_DOWN : BTN_UP);
 }
+
+// the stops are nothing to pick from, so a tap anywhere acts like Select
+static void on_tap(Screen *scr, int16_t y) { on_button(scr, BTN_SELECT); }
 #endif
+
+// The loaded trip refreshes, the times copied from the board do not.
+static time_t boarding_time(void) {
+  for (int i = 0; i < t.count; i++) {
+    if (t.stops[i].pos == POS_CURRENT) return t.stops[i].when;
+  }
+  return t.ref.row.times[t.ref.slot].when;
+}
+
+static void draw_departure_pill(GContext *ctx) {
+  char text[24];
+  char eta[12];
+  time_t when = boarding_time();
+  int nth = t.ref.slot + 1;
+  int count = t.ref.row.time_count;
+  if (when > now_seconds()) {
+    eta_text(eta, sizeof(eta), when);
+    snprintf(text, sizeof(text), "%s · %d/%d", eta, nth, count);
+  } else {
+    snprintf(text, sizeof(text), "%d/%d", nth, count);
+  }
+  draw_pill(ctx, text);
+}
 
 static void draw(Screen *scr, GContext *ctx) {
   char clock[8];
   now_text(clock, sizeof(clock));
-  GColor mot = t.has_ref ? palette_mot(t.ref.mot) : paint.fg;
+  GColor mot = t.has_ref ? palette_mot(t.ref.row.mot) : paint.fg;
 
   fill(ctx, paint.bg, 0, 0, layout.width, layout.height);
   char title[LINE_CAP + DIR_CAP + 4];
   if (t.has_ref) {
-    snprintf(title, sizeof(title), "%s  %s", t.ref.line, t.ref.direction);
+    snprintf(title, sizeof(title), "%s  %s", t.ref.row.line,
+             t.ref.row.direction);
   } else {
     strncpy(title, S->trip, sizeof(title) - 1);
     title[sizeof(title) - 1] = '\0';
@@ -296,6 +366,7 @@ static void draw(Screen *scr, GContext *ctx) {
     // clock in the bottom arc, where rows no longer fit
     draw_centered(ctx, clock, paint.small, paint.muted, layout.height - 18);
   }
+  if (t.pill) draw_departure_pill(ctx);
 }
 
 Screen *trip_screen(void) {
@@ -307,6 +378,11 @@ Screen *trip_screen(void) {
 #ifdef PBL_TOUCH
   t.base.scroll_step = scroll_step;
   t.base.drag_by = drag_by;
+  t.base.on_tap = on_tap;
 #endif
   return &t.base;
+}
+
+void trip_set_callback(void (*on_select)(const Selection *)) {
+  t.on_select = on_select;
 }

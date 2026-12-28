@@ -1,4 +1,3 @@
-#include <string.h>
 #include "../chrome.h"
 #include "../palette.h"
 #include "../screens/departures.h"
@@ -90,13 +89,8 @@ static bool selected(Selection *out) {
   sync_flat();
   int cursor = departures_cursor();
   if (cursor < 0 || cursor >= s_flat_count) return false;
-  const BoardRow *row = flat_row(cursor);
-  strncpy(out->line, row->line, LINE_CAP - 1);
-  out->line[LINE_CAP - 1] = '\0';
-  strncpy(out->direction, row->direction, DIR_CAP - 1);
-  out->direction[DIR_CAP - 1] = '\0';
-  out->mot = row->mot;
-  out->when = flat_time(cursor)->when;
+  out->row = *flat_row(cursor);
+  out->slot = s_flat[cursor].slot;
   return true;
 }
 

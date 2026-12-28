@@ -296,15 +296,7 @@ static void draw(Screen *scr, GContext *ctx) {
     design()->draw_board(ctx);
   }
 
-  if (d.picking >= 0) {
-    // picker pill over the live preview
-    const char *name = DESIGNS[d.picking]->name();
-    int w = text_width(name, paint.bold);
-    int16_t py = layout.height - (layout.round ? 48 : 32);
-    int16_t px = (layout.width - w - 20) / 2;
-    fill(ctx, paint.fg, px, py, w + 20, 24);
-    draw_text_at(ctx, name, paint.bold, paint.bg, px + 10, py + 2);
-  }
+  if (d.picking >= 0) draw_pill(ctx, DESIGNS[d.picking]->name());
 }
 
 Screen *departures_screen(void) {

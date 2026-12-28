@@ -85,13 +85,12 @@ typedef struct {
   bool cancelled;
 } TripStop;
 
-// A board row picked by the cursor: what the trip screen titles itself with
-// and what pkjs resolves back to a trip id.
+// A departure picked on the board. It keeps a copy of its whole row, so the
+// trip screen can move on to the later departures without the board, which may
+// be replaced underneath it.
 typedef struct {
-  char line[LINE_CAP];
-  char direction[DIR_CAP];
-  uint8_t mot;
-  time_t when;
+  BoardRow row;
+  uint8_t slot;  // index into row.times
 } Selection;
 
 // The focus board needs ~136 px between the header and the scroll hint, which
@@ -123,7 +122,6 @@ typedef struct Screen {
   // the cursor and let the view follow along.
   int (*scroll_step)(struct Screen *s);
   void (*drag_by)(struct Screen *s, int dir);
-  // NULL where there is nothing to pick — the trip is a timeline to read.
   void (*on_tap)(struct Screen *s, int16_t y);
   void (*on_long_press)(struct Screen *s, int16_t y);
 #endif

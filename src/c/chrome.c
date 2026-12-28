@@ -178,6 +178,17 @@ void draw_header(GContext *ctx, const char *title, const char *right, GColor bg,
   }
 }
 
+void draw_pill(GContext *ctx, const char *text) {
+  int w = text_width(text, paint.bold);
+  // clear of the clock in the bottom arc on round screens
+  int16_t y = layout.height - (layout.round ? 48 : 32);
+  int16_t x = (layout.width - w - 20) / 2;
+  // outlined, or it would blend into the white boarding band on b/w watches
+  fill(ctx, paint.bg, x - 2, y - 2, w + 24, 28);
+  fill(ctx, paint.fg, x, y, w + 20, 24);
+  draw_text_at(ctx, text, paint.bold, paint.bg, x + 10, y + 2);
+}
+
 #define OCC_BAR_W 4
 #define OCC_BAR_GAP 2
 // indexed by level, evenly spaced so neighbouring levels stay apart at 1x;
