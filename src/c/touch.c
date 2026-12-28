@@ -26,6 +26,11 @@
 // and the watch may report it before or after that touch. Long enough to also
 // swallow the second half of a double tap meant to wake the watch.
 #define WAKE_MS 500
+// A finger that rested this long before lifting was not flicking.
+#define REST_MS 100
+// Updates queue up while the app draws and then arrive at once, so the speed is
+// only taken over at least this long.
+#define TRACK_MS 20
 
 typedef enum { AXIS_NONE, AXIS_SCROLL, AXIS_SWIPE } Axis;
 
@@ -35,6 +40,11 @@ static int16_t s_last_x, s_last_y;
 static Axis s_axis;
 // vertical travel not yet spent on a scroll step
 static int s_unspent;
+// speed of the drag in px/s, positive towards later rows
+static int s_velocity;
+static uint32_t s_moved_at;
+// travel since then, not yet part of the speed
+static int s_travel;
 static AppTimer *s_hold;
 // a hold or waking the light already claimed this touch, so nothing else may act
 static bool s_claimed;
@@ -42,6 +52,25 @@ static bool s_claimed;
 static AppTimer *s_wake;
 // Back wants a deliberate sweep across a good part of the screen.
 static int16_t s_swipe_min_dx;
+
+static uint32_t now_ms(void) {
+  time_t s;
+  uint16_t ms;
+  time_ms(&s, &ms);
+  return (uint32_t)s * 1000 + ms;
+}
+
+static void track(int delta) {
+  uint32_t now = now_ms();
+  int elapsed = now - s_moved_at;
+  s_travel += delta;
+  if (elapsed < TRACK_MS) return;
+  int v = s_travel * 1000 / elapsed;
+  // smoothed, single updates jitter
+  s_velocity = s_velocity ? (s_velocity + v) / 2 : v;
+  s_travel = 0;
+  s_moved_at = now;
+}
 
 static void hold_fired(void *ctx) {
   s_hold = NULL;
@@ -83,12 +112,22 @@ static void touch_begin(int16_t x, int16_t y) {
   s_claimed = s_wake != NULL;
   cancel_hold();
   if (s_claimed) return;
+  s_velocity = 0;
+  s_travel = 0;
+  s_moved_at = now_ms();
+  Screen *t = app_top_screen();
+  // touching a gliding list stops it and must not pick a row as well
+  if (t && t->catch_scroll && t->catch_scroll(t)) {
+    s_axis = AXIS_SCROLL;
+    return;
+  }
   s_hold = app_timer_register(HOLD_MS, hold_fired, NULL);
 }
 
 static void touch_move(int16_t x, int16_t y) {
   if (!s_down || s_claimed) return;
   Screen *t = app_top_screen();
+  int step = (t && t->scroll_step) ? t->scroll_step(t) : 0;
   if (s_axis == AXIS_NONE) {
     int dx = abs(x - s_down_x);
     int dy = abs(y - s_down_y);
@@ -98,10 +137,12 @@ static void touch_move(int16_t x, int16_t y) {
     cancel_hold();
     // the slop itself is not scroll travel, so the list starts moving from
     // where the drag was recognised instead of jumping a row at once
+    s_moved_at = now_ms();
+  } else if (s_axis == AXIS_SCROLL && !step && t && t->scroll_by) {
+    int delta = s_last_y - y;
+    track(delta);
+    t->scroll_by(t, delta);
   } else if (s_axis == AXIS_SCROLL) {
-    // the boards draw whole rows, so a drag scrolls in row steps rather than
-    // pixel for pixel — close enough to following the finger at this size
-    int step = (t && t->scroll_step) ? t->scroll_step(t) : 0;
     s_unspent += y - s_last_y;
     while (step && s_unspent <= -step) {
       s_unspent += step;
@@ -121,8 +162,13 @@ static void touch_end(void) {
   if (!s_down) return;
   s_down = false;
   cancel_hold();
-  if (s_claimed) return;
   Screen *t = app_top_screen();
+  // even a claimed touch must not leave the list between two rows
+  if (s_axis == AXIS_SCROLL && t && t->release_scroll) {
+    bool rested = s_claimed || now_ms() - s_moved_at > REST_MS;
+    t->release_scroll(t, rested ? 0 : s_velocity);
+  }
+  if (s_claimed) return;
   if (s_axis == AXIS_SWIPE) {
     int dx = s_last_x - s_down_x;
     int dy = abs(s_last_y - s_down_y);

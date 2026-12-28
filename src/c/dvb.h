@@ -121,11 +121,15 @@ typedef struct Screen {
   void (*tick)(struct Screen *s);
   void (*set_error)(struct Screen *s, const char *reason);
 #ifdef PBL_TOUCH
-  // Finger travel worth one step of the view, and the step itself. drag_by
-  // moves the view and leaves the cursor out of it, where Up and Down walk
-  // the cursor and let the view follow along.
+  // Finger travel worth one step of the view, and the step itself, for what
+  // moves in steps the way Up and Down do.
   int (*scroll_step)(struct Screen *s);
   void (*drag_by)(struct Screen *s, int dir);
+  // While there is no step, the view follows the finger by the pixel instead.
+  // Catching stops a list still gliding, and is false when none was.
+  bool (*catch_scroll)(struct Screen *s);
+  void (*scroll_by)(struct Screen *s, int delta);
+  void (*release_scroll)(struct Screen *s, int velocity);
   void (*on_tap)(struct Screen *s, int16_t y);
   void (*on_long_press)(struct Screen *s, int16_t y);
 #endif

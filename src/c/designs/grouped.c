@@ -110,14 +110,14 @@ static int hit_row(int16_t y) {
 static void draw_board(GContext *ctx) {
   const Board *b = departures_board();
   if (!b) return;
-  int16_t y = layout.header_height + 2;
-  for (int i = departures_scroll(); i < b->row_count; i++) {
-    int16_t inset = row_inset(y, ROW_H);
-    if (inset < 0) break;
-    draw_row(ctx, &b->rows[i], y, inset,
+  int16_t y = layout.header_height + 2 - departures_scroll_offset();
+  int16_t bottom = list_bottom(ROW_H, per_screen());
+  for (int i = departures_scroll(); i < b->row_count && y < bottom; i++) {
+    draw_row(ctx, &b->rows[i], y, list_row_inset(y, ROW_H, per_screen()),
              !departures_cursor_hidden() && i == departures_cursor());
     y += ROW_H;
   }
+  trim_list(ctx, ROW_H, per_screen());
   draw_arc_clock(ctx);
 }
 
@@ -129,8 +129,8 @@ const Design design_grouped = {
     .item_key = group_item_key,
     .selected = group_selected,
     .draw_board = draw_board,
-#ifdef PBL_TOUCH
     .step = ROW_H,
+#ifdef PBL_TOUCH
     .hit_row = hit_row,
 #endif
 };

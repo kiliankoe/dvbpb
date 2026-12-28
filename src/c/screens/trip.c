@@ -2,6 +2,7 @@
 #include <string.h>
 #include "../chrome.h"
 #include "../palette.h"
+#include "../scroll.h"
 #include "../strings.h"
 
 // Perlschnur of the selected trip: the stop sequence as a timeline, colored
@@ -23,7 +24,7 @@ static struct {
   int count;
   bool loaded;
   const char *error;
-  int scroll;
+  Scroll scroll;
   bool locked;
   // Names the departure after a switch: the view opens at the vehicle, so the
   // boarding stop and its countdown may be off screen.
@@ -111,21 +112,29 @@ static int clamp_scroll(int s) {
   return s;
 }
 
+static void set_top_row(int row) {
+  scroll_set(&t.scroll, row * layout.row_height);
+}
+
 static int mid_row(void) { return list_rows() / 2; }
+
+// Whether the vehicle is on the middle row or above it.
+static bool above_middle(void) {
+  int y = last_passed() * layout.row_height - t.scroll.rest;
+  return y <= mid_row() * layout.row_height;
+}
 
 // The view rides along with the vehicle, holding it on the middle row once it
 // has drifted down that far. Above the middle nothing moves, so after the
 // opening placement the vehicle wanders down the screen before the lock kicks
 // in, and a manual scroll forward simply waits for the vehicle to catch up.
-// Scrolling back drops the lock (on_button); re-arming it only once the
+// Scrolling back drops the lock; re-arming it only once the
 // vehicle sits at or above the middle again is what keeps the next tick from
 // yanking the view forward while the user is looking at earlier stops.
 static void keep_centered(void) {
-  int mid = mid_row();
-  int passed = last_passed();
-  int row = passed - t.scroll;
-  if (row <= mid) t.locked = true;
-  if (t.locked && row > mid) t.scroll = clamp_scroll(passed - mid);
+  if (scroll_moving(&t.scroll)) return;
+  if (above_middle()) t.locked = true;
+  else if (t.locked) set_top_row(clamp_scroll(last_passed() - mid_row()));
 }
 
 static void hide_pill(void) {
@@ -272,7 +281,7 @@ void trip_reset(const Selection *sel) {
   t.picking = -1;
   t.loaded = false;
   t.error = NULL;
-  t.scroll = 0;
+  set_top_row(0);
   t.locked = true;
 }
 
@@ -288,7 +297,7 @@ void trip_set(const TripStop *stops, int count, int lead, int last_lead) {
   // open with the vehicle no lower than the second row, so the first glance
   // shows mostly what's still ahead; the middle-row lock takes over once the
   // vehicle has wandered down that far
-  if (first) t.scroll = clamp_scroll(last_passed() - 1);
+  if (first) set_top_row(clamp_scroll(last_passed() - 1));
   keep_centered();
   app_mark_dirty();
 }
@@ -318,17 +327,16 @@ static void on_button(Screen *scr, ButtonAction which) {
     return;
   }
   if (!t.loaded) return;
-  int prev = t.scroll;
-  if (which == BTN_DOWN) t.scroll = clamp_scroll(t.scroll + 1);
-  else if (which == BTN_UP) t.scroll = clamp_scroll(t.scroll - 1);
-  else return;
+  int prev = t.scroll.px;
+  int row = t.scroll.px / layout.row_height;
+  set_top_row(clamp_scroll(row + (which == BTN_DOWN ? 1 : -1)));
   // a hold parked against either end has nothing to redraw, and the lock
   // below can only come out the way it went in while the view sits still
-  if (t.scroll == prev) return;
+  if (t.scroll.px == prev) return;
   // Re-derive the lock right here rather than clearing it and waiting for the
   // next tick: a stop passing inside that window would push the vehicle below
   // the middle with the lock still down, losing it for good.
-  t.locked = last_passed() - t.scroll <= mid_row();
+  t.locked = above_middle();
   app_mark_dirty();
 }
 
@@ -347,10 +355,28 @@ static void tick(Screen *scr) {
 }
 
 #ifdef PBL_TOUCH
-static int scroll_step(Screen *scr) { return layout.row_height; }
+static int max_scroll(void) {
+  return clamp_scroll(t.count) * layout.row_height;
+}
 
-// no cursor here to step aside, so a drag is exactly what Up and Down do,
-// including how they release the follow-the-vehicle lock
+static bool catch_scroll(Screen *scr) { return scroll_catch(&t.scroll); }
+
+static void scroll_by(Screen *scr, int delta) {
+  scroll_drag(&t.scroll, delta, max_scroll());
+}
+
+static void release_scroll(Screen *scr, int velocity) {
+  int prev = t.scroll.rest;
+  scroll_settle(&t.scroll, velocity, layout.row_height, max_scroll());
+  // like Up and Down, only a move to another row decides about the lock
+  if (t.scroll.rest != prev) t.locked = above_middle();
+}
+
+// a drag steps through the picker, and scrolls the stops otherwise
+static int scroll_step(Screen *scr) {
+  return t.picking >= 0 ? layout.row_height : 0;
+}
+
 static void drag_by(Screen *scr, int dir) {
   on_button(scr, dir > 0 ? BTN_DOWN : BTN_UP);
 }
@@ -393,7 +419,6 @@ static void draw(Screen *scr, GContext *ctx) {
     strncpy(title, S->trip, sizeof(title) - 1);
     title[sizeof(title) - 1] = '\0';
   }
-  draw_header(ctx, title, clock, mot, paint.badge_text, has_reminder());
 
   int16_t top = layout.header_height + 2;
   if (t.error) {
@@ -404,11 +429,11 @@ static void draw(Screen *scr, GContext *ctx) {
     time_t now = now_seconds();
     int passed = last_passed();
     int16_t rh = layout.row_height;
-    int16_t y = top;
+    int16_t bottom = list_bottom(rh, list_rows());
+    int16_t y = top - t.scroll.px % rh;
 
-    for (int i = t.scroll; i < t.count; i++) {
-      int16_t inset = row_inset(y, rh);
-      if (inset < 0) break;
+    for (int i = t.scroll.px / rh; i < t.count && y < bottom; i++) {
+      int16_t inset = list_row_inset(y, rh, list_rows());
       const TripStop *stop = &t.stops[i];
       // the boarding stop gets a band in the line's color — a white inversion
       // would read as a cursor, which this list has none of
@@ -432,9 +457,7 @@ static void draw(Screen *scr, GContext *ctx) {
       if (i > 0) {
         bool a_passed = i <= passed;
         GColor c = a_passed ? (prev_own ? paint.badge_text : mot) : paint.muted;
-        // stay off the header on the first visible row
-        if (i != t.scroll)
-          draw_string(ctx, c, y - 4, y, !a_passed && DASH_AHEAD);
+        draw_string(ctx, c, y - 4, y, !a_passed && DASH_AHEAD);
         c = a_passed ? (own ? paint.badge_text : mot) : paint.muted;
         draw_string(ctx, c, y, cy, !a_passed && DASH_AHEAD);
       }
@@ -492,7 +515,17 @@ static void draw(Screen *scr, GContext *ctx) {
       draw_text_at(ctx, name, name_font, name_color, name_x, y + 2);
       y += rh;
     }
+    trim_list(ctx, rh, list_rows());
+    // the string runs on a little when more stops follow
+    int below = t.scroll.px / rh + list_rows();
+    if (below < t.count) {
+      bool reached = below <= passed;
+      bool own = t.stops[below].pos == POS_CURRENT;
+      GColor c = !reached ? paint.muted : own ? paint.badge_text : mot;
+      draw_string(ctx, c, bottom, bottom + 3, !reached && DASH_AHEAD);
+    }
   }
+  draw_header(ctx, title, clock, mot, paint.badge_text, has_reminder());
   if (layout.round) {
     // clock in the bottom arc, where rows no longer fit
     draw_centered(ctx, clock, paint.small, paint.muted, layout.height - 18);
@@ -517,6 +550,9 @@ Screen *trip_screen(void) {
 #ifdef PBL_TOUCH
   t.base.scroll_step = scroll_step;
   t.base.drag_by = drag_by;
+  t.base.catch_scroll = catch_scroll;
+  t.base.scroll_by = scroll_by;
+  t.base.release_scroll = release_scroll;
   t.base.on_tap = on_tap;
   t.base.on_long_press = on_long_press;
 #endif

@@ -3,6 +3,7 @@
 #include "../chrome.h"
 #include "../designs/design.h"
 #include "../palette.h"
+#include "../scroll.h"
 #include "../strings.h"
 
 #define PERSIST_KEY_DESIGN 1
@@ -23,7 +24,7 @@ static struct {
   Board board;
   bool has_board;
   const char *error;
-  int scroll;
+  Scroll scroll;
   int cursor;
   char pending_title[BOARD_NAME_CAP];
   int design_index;
@@ -53,7 +54,8 @@ static int load_design(void) {
 const Board *departures_board(void) { return d.has_board ? &d.board : NULL; }
 bool departures_has_board(void) { return d.has_board; }
 int departures_cursor(void) { return d.cursor; }
-int departures_scroll(void) { return d.scroll; }
+int departures_scroll(void) { return d.scroll.px / design()->step; }
+int departures_scroll_offset(void) { return d.scroll.px % design()->step; }
 int departures_picking(void) { return d.picking; }
 bool departures_cursor_hidden(void) { return d.cursor_hidden; }
 uint32_t departures_generation(void) { return d.generation; }
@@ -67,27 +69,36 @@ int departures_age(void) {
   return (int)(time(NULL) - d.board.received);
 }
 
+static void set_top_row(int row) {
+  scroll_set(&d.scroll, row * design()->step);
+}
+
+static int max_scroll(void) {
+  int hidden = design()->rows() - design()->per_screen();
+  return hidden > 0 ? hidden * design()->step : 0;
+}
+
 // scroll ahead: keep one row of preview beyond the cursor until the list can
 // scroll no further
 static void follow(void) {
   int per = design()->per_screen();
   if (per <= 1) {
-    d.scroll = d.cursor;
+    set_top_row(d.cursor);
     return;
   }
-  int s = d.scroll;
+  int s = departures_scroll();
   if (s < d.cursor + 2 - per) s = d.cursor + 2 - per;
   if (s > d.cursor - 1) s = d.cursor - 1;
   int max = design()->rows() - per;
   if (s > max) s = max;
   if (s < 0) s = 0;
-  d.scroll = s;
+  set_top_row(s);
 }
 
 void departures_reset(const char *title) {
   d.has_board = false;
   d.error = NULL;
-  d.scroll = 0;
+  set_top_row(0);
   d.cursor = 0;
   d.cursor_hidden = false;
   if (title) {
@@ -102,7 +113,7 @@ void departures_set_board(const Board *board) {
   // a refresh reorders the board; hold position on the item that anchors the
   // view — the cursor normally, the top visible row while the cursor is
   // hidden — unless that sat at the top, which should stay the first row
-  int anchor = d.cursor_hidden ? d.scroll : d.cursor;
+  int anchor = d.cursor_hidden ? departures_scroll() : d.cursor;
   char prev_key[ITEM_KEY_CAP] = "";
   if (d.has_board && anchor > 0)
     design()->item_key(anchor, prev_key, sizeof(prev_key));
@@ -125,13 +136,11 @@ void departures_set_board(const Board *board) {
     }
   }
   if (d.cursor_hidden) {
-    int max = design()->rows() - design()->per_screen();
-    if (max < 0) max = 0;
-    d.scroll = idx < max ? idx : max;
+    scroll_shift(&d.scroll, (idx - anchor) * design()->step, max_scroll());
   } else {
     d.cursor = idx;
     if (idx == 0) {
-      d.scroll = 0;
+      set_top_row(0);
     } else {
       follow();
     }
@@ -160,7 +169,7 @@ static void on_button(Screen *scr, ButtonAction which) {
     }
     // cursor semantics differ per design (groups vs single departures)
     d.cursor = 0;
-    d.scroll = 0;
+    set_top_row(0);
     d.cursor_hidden = false;
     app_mark_dirty();
     return;
@@ -169,7 +178,7 @@ static void on_button(Screen *scr, ButtonAction which) {
   if (which == BTN_SELECT_LONG) {
     d.picking = d.design_index;
     d.cursor = 0;
-    d.scroll = 0;
+    set_top_row(0);
     d.cursor_hidden = false;
     app_mark_dirty();
     return;
@@ -184,8 +193,10 @@ static void on_button(Screen *scr, ButtonAction which) {
   if (d.cursor_hidden) {
     int count = design()->rows();
     int rows = design()->per_screen();
-    if (rows > count - d.scroll) rows = count - d.scroll;
-    d.cursor = d.scroll + rows / 2;
+    // a press may land while the board is still between two rows
+    set_top_row(departures_scroll());
+    if (rows > count - departures_scroll()) rows = count - departures_scroll();
+    d.cursor = departures_scroll() + rows / 2;
     if (d.cursor > count - 1) d.cursor = count - 1;
     d.cursor_hidden = false;
     app_mark_dirty();
@@ -214,7 +225,7 @@ static bool on_back(Screen *scr) {
   if (d.picking < 0) return false;
   d.picking = -1;
   d.cursor = 0;
-  d.scroll = 0;
+  set_top_row(0);
   app_mark_dirty();
   return true;
 }
@@ -222,28 +233,29 @@ static bool on_back(Screen *scr) {
 static void tick(Screen *scr) { app_mark_dirty(); }
 
 #ifdef PBL_TOUCH
-static int scroll_step(Screen *scr) { return design()->step; }
+// While previewing, a drag cycles the designs the way Up and Down do. And the
+// focus board shows one departure at a time, so its view *is* the cursor.
+static bool steps(void) {
+  return d.picking >= 0 || design()->per_screen() <= 1;
+}
+
+static int scroll_step(Screen *scr) { return steps() ? design()->step : 0; }
 
 static void drag_by(Screen *scr, int dir) {
-  // While previewing, a drag cycles the designs the way Up and Down do. And
-  // the focus board shows one departure at a time, so its view *is* the
-  // cursor: there is no highlight to lose and nothing to decouple.
-  if (d.picking >= 0 || design()->per_screen() <= 1) {
-    on_button(scr, dir > 0 ? BTN_DOWN : BTN_UP);
-    return;
-  }
-  if (!d.has_board || d.board.row_count == 0) return;
-  int max = design()->rows() - design()->per_screen();
-  if (max < 0) max = 0;
-  int s = d.scroll + dir;
-  if (s > max) s = max;
-  if (s < 0) s = 0;
-  // a drag parked against either end changes nothing, and should not blank the
-  // cursor on a board too short to scroll at all
-  if (s == d.scroll) return;
-  d.scroll = s;
-  d.cursor_hidden = true;
-  app_mark_dirty();
+  on_button(scr, dir > 0 ? BTN_DOWN : BTN_UP);
+}
+
+static bool catch_scroll(Screen *scr) { return scroll_catch(&d.scroll); }
+
+static void scroll_by(Screen *scr, int delta) {
+  // a board too short to scroll keeps its cursor
+  if (d.has_board && scroll_drag(&d.scroll, delta, max_scroll()))
+    d.cursor_hidden = true;
+}
+
+static void release_scroll(Screen *scr, int velocity) {
+  if (d.has_board && !steps())
+    scroll_settle(&d.scroll, velocity, design()->step, max_scroll());
 }
 
 static void on_tap(Screen *scr, int16_t y) {
@@ -283,8 +295,6 @@ static void draw(Screen *scr, GContext *ctx) {
   const char *title = d.has_board          ? d.board.stop
                       : d.pending_title[0] ? d.pending_title
                                            : "DVB";
-  draw_header(ctx, title, clock, paint.fg, paint.bg, false);
-
   int16_t top = layout.header_height + 2;
   if (d.error) {
     draw_centered(ctx, d.error, paint.small, paint.muted, top + 20);
@@ -295,6 +305,7 @@ static void draw(Screen *scr, GContext *ctx) {
   } else {
     design()->draw_board(ctx);
   }
+  draw_header(ctx, title, clock, paint.fg, paint.bg, false);
 
   if (d.picking >= 0) draw_pill(ctx, DESIGNS[d.picking]->name(), false);
 }
@@ -308,6 +319,9 @@ Screen *departures_screen(void) {
 #ifdef PBL_TOUCH
   d.base.scroll_step = scroll_step;
   d.base.drag_by = drag_by;
+  d.base.catch_scroll = catch_scroll;
+  d.base.scroll_by = scroll_by;
+  d.base.release_scroll = release_scroll;
   d.base.on_tap = on_tap;
   d.base.on_long_press = on_long_press;
 #endif

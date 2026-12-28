@@ -12,6 +12,8 @@ const Board *departures_board(void);
 bool departures_has_board(void);
 int departures_cursor(void);
 int departures_scroll(void);
+// pixels of the top row already scrolled out of view
+int departures_scroll_offset(void);
 int departures_picking(void);  // -1 when not previewing a design
 // true while a finger scroll has the cursor stepped aside; the boards draw no
 // highlight then

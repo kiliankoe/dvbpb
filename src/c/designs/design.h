@@ -14,9 +14,9 @@ typedef struct {
   void (*item_key)(int i, char *dst, size_t cap);
   bool (*selected)(Selection *out);
   void (*draw_board)(GContext *ctx);
-#ifdef PBL_TOUCH
-  // finger travel worth one step of the view
+  // height of a row, or the finger travel worth one where a row fills the screen
   int step;
+#ifdef PBL_TOUCH
   // the row under y, or -1 where the board has nothing there
   int (*hit_row)(int16_t y);
   // A design may claim part of the screen for scrolling instead of picking;

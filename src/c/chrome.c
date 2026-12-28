@@ -63,6 +63,22 @@ int count_rows(int16_t h) {
 
 int list_rows(void) { return s_list_rows; }
 
+int16_t list_bottom(int16_t h, int rows) {
+  return layout.header_height + 2 + rows * h;
+}
+
+int16_t list_row_inset(int16_t y, int16_t h, int rows) {
+  int16_t first = layout.header_height + 2;
+  int16_t last = list_bottom(h, rows) - h;
+  return row_inset(y < first ? first : y > last ? last : y, h);
+}
+
+void trim_list(GContext *ctx, int16_t h, int rows) {
+  int16_t bottom = list_bottom(h, rows);
+  fill(ctx, paint.bg, 0, 0, layout.width, layout.header_height + 2);
+  fill(ctx, paint.bg, 0, bottom, layout.width, layout.height - bottom);
+}
+
 #ifdef PBL_TOUCH
 int row_at(int16_t y, int16_t h, int first, int count, int per_screen) {
   int16_t top = layout.header_height + 2;

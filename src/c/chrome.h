@@ -28,6 +28,13 @@ int16_t row_inset(int16_t y, int16_t h);
 int count_rows(int16_t h);
 int list_rows(void);
 
+// For lists scrolled by the pixel, which draw a cut-off row at either end:
+// those keep the inset of the full row next to them, and trim_list then blanks
+// what sticks out of the `rows` visible ones. Draw the header after it.
+int16_t list_bottom(int16_t h, int rows);
+int16_t list_row_inset(int16_t y, int16_t h, int rows);
+void trim_list(GContext *ctx, int16_t h, int rows);
+
 #ifdef PBL_TOUCH
 // Which row a finger landed on: index into a list of `count` rows of height h
 // whose first drawn row is `first`, or -1 where no row is there — above the

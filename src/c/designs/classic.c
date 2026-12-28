@@ -119,10 +119,10 @@ static void draw_board(GContext *ctx) {
     if (flat_time(i)->when < flat_time(next)->when) next = i;
   }
 
-  int16_t y = layout.header_height + 2;
-  for (int i = departures_scroll(); i < s_flat_count; i++) {
-    int16_t inset = row_inset(y, ROW_H);
-    if (inset < 0) break;
+  int16_t y = layout.header_height + 2 - departures_scroll_offset();
+  int16_t bottom = list_bottom(ROW_H, per_screen());
+  for (int i = departures_scroll(); i < s_flat_count && y < bottom; i++) {
+    int16_t inset = list_row_inset(y, ROW_H, per_screen());
     const BoardRow *row = flat_row(i);
     const DepTime *t = flat_time(i);
     bool sel = !departures_cursor_hidden() && i == departures_cursor();
@@ -162,6 +162,7 @@ static void draw_board(GContext *ctx) {
                  badge_end + 8, y + 4);
     y += ROW_H;
   }
+  trim_list(ctx, ROW_H, per_screen());
   draw_arc_clock(ctx);
 }
 
@@ -173,8 +174,8 @@ const Design design_classic = {
     .item_key = item_key,
     .selected = selected,
     .draw_board = draw_board,
-#ifdef PBL_TOUCH
     .step = ROW_H,
+#ifdef PBL_TOUCH
     .hit_row = hit_row,
 #endif
 };
