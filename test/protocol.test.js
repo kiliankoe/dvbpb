@@ -20,13 +20,30 @@ test("boardMessage packs grouped rows into one message", () => {
   assert.equal(first[0], "333");
   assert.equal(first[1], "Ammonstraße");
   assert.equal(first[2], "9"); // PlusBus
-  // when:flags — absolute departure time in epoch seconds (the watch does
+  // when:flags:delay — absolute departure time in epoch seconds (the watch does
   // the countdown, so it stays correct between refreshes and fits an int32);
-  // the 1-minute delay sets the DELAYED bit. The delay size itself doesn't
-  // cross the wire — the countdown is already realtime.
+  // the 1-minute delay sets the DELAYED bit and follows in seconds, so the
+  // watch can tell the scheduled time.
   assert.deepEqual(first[3].split(protocol.TS), [
-    "1784540820:" + protocol.FLAG.DELAYED,
+    "1784540820:" + protocol.FLAG.DELAYED + ":60",
   ]);
+});
+
+test("a departure keeps its scheduled time when the prediction changes", () => {
+  const scheduledOnWire = (when) => {
+    const departures = [
+      { line: "3", direction: "Coschütz", scheduled: 600000, when: when },
+    ];
+    const msg = protocol.boardMessage({ stop: "x", departures }, "1", 5);
+    const time = msg.ROWS.split(protocol.US)[3].split(":");
+    assert.equal(time[0], String(when / 1000));
+    return Number(time[0]) - Number(time[2] || 0);
+  };
+  // late, on time, early
+  assert.deepEqual(
+    [720000, 600000, 540000].map(scheduledOnWire),
+    [600, 600, 600],
+  );
 });
 
 test("groupDepartures merges same line and direction, capping the times", () => {

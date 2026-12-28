@@ -252,14 +252,16 @@ static void parse_times(BoardRow *row, const Slice *field) {
   const char *end = field->s + field->len;
   Slice t;
   while (row->time_count < MAX_TIMES && next_slice(&p, end, TS, &t)) {
-    // each entry is "epoch:flags"
+    // each entry is "epoch:flags", then ":delay" in seconds unless on time
     const char *tp = t.s;
     const char *tend = t.s + t.len;
-    Slice when, flags;
+    Slice when, flags, delay;
     if (!next_slice(&tp, tend, ':', &when)) break;
     int32_t bits = next_slice(&tp, tend, ':', &flags) ? slice_int(&flags) : 0;
     DepTime *d = &row->times[row->time_count++];
     d->when = slice_int(&when);
+    d->scheduled =
+        d->when - (next_slice(&tp, tend, ':', &delay) ? slice_int(&delay) : 0);
     d->cancelled = (bits & FLAG_CANCELLED) != 0;
     d->delayed = (bits & FLAG_DELAYED) != 0;
     d->reminder = (bits & FLAG_REMINDER) != 0;

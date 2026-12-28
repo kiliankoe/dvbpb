@@ -98,7 +98,7 @@ static void item_key(int i, char *dst, size_t cap) {
     return;
   }
   snprintf(dst, cap, "%s%c%s%c%ld", flat_row(i)->line, US,
-           flat_row(i)->direction, US, (long)flat_time(i)->when);
+           flat_row(i)->direction, US, (long)flat_time(i)->scheduled);
 }
 
 static bool selected(Selection *out) {

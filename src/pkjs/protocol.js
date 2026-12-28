@@ -140,9 +140,11 @@ function boardMessage(board, stopid, limit, hasReminder) {
         if (hasReminder(d)) flags |= FLAG.REMINDER;
         flags |= (OCC_CODES[d.occupancy] || 0) << OCC.SHIFT;
         // epoch seconds so the watch owns the countdown (and it fits an
-        // int32); the countdown is already realtime, so the delay only
-        // crosses the wire as the DELAYED bit
-        return Math.round(d.when / 1000) + ":" + flags;
+        // int32). The countdown is already realtime; the delay lets the watch
+        // tell the scheduled time, which identifies a departure.
+        var when = Math.round(d.when / 1000);
+        var delay = d.scheduled ? when - Math.round(d.scheduled / 1000) : 0;
+        return when + ":" + flags + (delay ? ":" + delay : "");
       });
       return [
         truncate(g.line, MAX_LINE_LENGTH),

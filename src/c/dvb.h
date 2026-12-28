@@ -52,6 +52,7 @@ typedef enum { POS_PREVIOUS = 0, POS_CURRENT = 1, POS_UPCOMING = 2 } TripPos;
 
 typedef struct {
   time_t when;
+  time_t scheduled;  // unlike when, the same after every refresh
   uint8_t occupancy;
   bool delayed;
   bool cancelled;
