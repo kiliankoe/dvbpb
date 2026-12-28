@@ -148,8 +148,11 @@ static void pump(void) {
 static void enqueue(Cmd cmd, uint32_t key, const char *arg) {
   if (s_queued >= QUEUE_DEPTH) {
     // drop the oldest rather than the newest: a stale refresh matters less
-    // than whatever the user just asked for
-    memmove(&s_queue[0], &s_queue[1], sizeof(Request) * (QUEUE_DEPTH - 1));
+    // than whatever the user just asked for. One in flight has to stay, its
+    // ack dequeues the head.
+    int oldest = s_in_flight ? 1 : 0;
+    memmove(&s_queue[oldest], &s_queue[oldest + 1],
+            sizeof(Request) * (QUEUE_DEPTH - 1 - oldest));
     s_queued--;
   }
   Request *req = &s_queue[s_queued++];
