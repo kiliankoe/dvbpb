@@ -22,6 +22,10 @@
 #define SLOP 8
 // Matches the Select hold in app.c; holding is holding, whatever the input.
 #define HOLD_MS 500
+// The light comes on with the first touch whatever "Wake on touch" is set to,
+// and the watch may report it before or after that touch. Long enough to also
+// swallow the second half of a double tap meant to wake the watch.
+#define WAKE_MS 500
 
 typedef enum { AXIS_NONE, AXIS_SCROLL, AXIS_SWIPE } Axis;
 
@@ -32,8 +36,10 @@ static Axis s_axis;
 // vertical travel not yet spent on a scroll step
 static int s_unspent;
 static AppTimer *s_hold;
-// a hold already claimed this touch, so the liftoff must not act as well
+// a hold or waking the light already claimed this touch, so nothing else may act
 static bool s_claimed;
+// pending while the light has only just come on
+static AppTimer *s_wake;
 // Back wants a deliberate sweep across a good part of the screen.
 static int16_t s_swipe_min_dx;
 
@@ -51,14 +57,32 @@ static void cancel_hold(void) {
   s_hold = NULL;
 }
 
+static void wake_expired(void *ctx) { s_wake = NULL; }
+
+static void cancel_wake(void) {
+  if (s_wake) app_timer_cancel(s_wake);
+  s_wake = NULL;
+}
+
+static void backlight_handler(bool on) {
+  if (!on) return;
+  cancel_wake();
+  s_wake = app_timer_register(WAKE_MS, wake_expired, NULL);
+  if (s_down) {
+    s_claimed = true;
+    cancel_hold();
+  }
+}
+
 static void touch_begin(int16_t x, int16_t y) {
   s_down = true;
   s_down_x = s_last_x = x;
   s_down_y = s_last_y = y;
   s_axis = AXIS_NONE;
   s_unspent = 0;
-  s_claimed = false;
+  s_claimed = s_wake != NULL;
   cancel_hold();
+  if (s_claimed) return;
   s_hold = app_timer_register(HOLD_MS, hold_fired, NULL);
 }
 
@@ -126,12 +150,15 @@ static void touch_handler(const TouchEvent *event, void *context) {
 
 void touch_init(void) {
   s_swipe_min_dx = (layout.width * 35 + 50) / 100;
+  backlight_service_subscribe(backlight_handler);
   touch_service_subscribe(touch_handler, NULL);
 }
 
 void touch_deinit(void) {
   cancel_hold();
+  cancel_wake();
   touch_service_unsubscribe();
+  backlight_service_unsubscribe();
 }
 
 #endif  // PBL_TOUCH
