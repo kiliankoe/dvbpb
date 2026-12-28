@@ -20,6 +20,9 @@ typedef struct {
 static FlatRef s_flat[MAX_FLAT];
 static int s_flat_count;
 static uint32_t s_flat_gen;
+// uniform badge column sized to the widest line on the board, capped so train
+// identifiers can't eat the direction
+static int s_col_w;
 
 static bool goes_before(const DepTime *a, const DepTime *b) {
   if (a->reminder != b->reminder) return a->reminder;
@@ -33,14 +36,18 @@ static const DepTime *ref_time(FlatRef ref) {
 static void build_flat(void) {
   const Board *b = departures_board();
   s_flat_count = 0;
+  s_col_w = 0;
   if (!b) return;
   for (int r = 0; r < b->row_count; r++) {
+    int w = text_width(b->rows[r].line, paint.bold);
+    if (w > s_col_w) s_col_w = w;
     for (int t = 0; t < b->rows[r].time_count && s_flat_count < MAX_FLAT; t++) {
       s_flat[s_flat_count].row = r;
       s_flat[s_flat_count].slot = t;
       s_flat_count++;
     }
   }
+  if (s_col_w > 56) s_col_w = 56;
   // insertion sort; the list is short and nearly ordered
   for (int i = 1; i < s_flat_count; i++) {
     FlatRef key = s_flat[i];
@@ -106,15 +113,6 @@ static bool selected(Selection *out) {
 static void draw_board(GContext *ctx) {
   sync_flat();
 
-  // uniform badge column sized to the widest line on the board, capped so
-  // train identifiers can't eat the direction
-  int col_w = 0;
-  for (int i = 0; i < s_flat_count; i++) {
-    int w = text_width(flat_row(i)->line, paint.bold);
-    if (w > col_w) col_w = w;
-  }
-  if (col_w > 56) col_w = 56;
-
   // not always the first row, a departure with a reminder may sit above it
   int next = 0;
   for (int i = 1; i < s_flat_count; i++) {
@@ -130,7 +128,7 @@ static void draw_board(GContext *ctx) {
     bool sel = !departures_cursor_hidden() && i == departures_cursor();
     // the chip runs to the display edge; on round screens the visible part
     // starts at the circle, so only the text needs the inset
-    int16_t badge_end = inset + col_w + 10;
+    int16_t badge_end = inset + s_col_w + 10;
     if (sel) fill(ctx, paint.fg, 0, y, layout.width, ROW_H);
     // the chip keeps its colors when selected, so the line stays readable
     GColor chip_bg =
@@ -138,10 +136,10 @@ static void draw_board(GContext *ctx) {
     fill(ctx, chip_bg, 0, y + CHIP_PAD, badge_end, ROW_H - 2 * CHIP_PAD);
 
     char line[LINE_CAP + 8];
-    fit_text(line, sizeof(line), row->line, paint.bold, col_w + 4);
+    fit_text(line, sizeof(line), row->line, paint.bold, s_col_w + 4);
     int lw = text_width(line, paint.bold);
     draw_text_at(ctx, line, paint.bold, palette_badge_fg(sel),
-                 inset + (col_w > lw ? (col_w - lw) / 2 : 0), y + 4);
+                 inset + (s_col_w > lw ? (s_col_w - lw) / 2 : 0), y + 4);
 
     char eta[12];
     time_text(eta, sizeof(eta), t);
