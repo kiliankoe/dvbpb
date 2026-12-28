@@ -28,6 +28,8 @@ typedef struct {
 } Request;
 
 static TransportHandlers s_handlers;
+// The latest trip asked for; answers to earlier requests can still arrive.
+static char s_trip_ref[ARG_CAP];
 static Request s_queue[QUEUE_DEPTH];
 static int s_queued;
 static bool s_in_flight;
@@ -231,6 +233,11 @@ static void phone_ready(void) {
 
 // --- receiving -------------------------------------------------------------
 
+static bool is_outdated(DictionaryIterator *it) {
+  const char *ref = tuple_str(dict_find(it, MESSAGE_KEY_TRIP_REF));
+  return ref && strcmp(ref, s_trip_ref) != 0;
+}
+
 static void parse_times(BoardRow *row, const Slice *field) {
   row->time_count = 0;
   const char *p = field->s;
@@ -348,6 +355,7 @@ static void inbox_received(DictionaryIterator *it, void *ctx) {
   phone_ready();
   Tuple *type = dict_find(it, MESSAGE_KEY_MSG_TYPE);
   if (!type) return;  // the readiness answer carries no payload
+  if (is_outdated(it)) return;
   switch (tuple_int(type)) {
     case MSG_BOARD:
       handle_board(it);
@@ -393,10 +401,9 @@ void transport_request_nearby(void) { enqueue(CMD_GET_NEARBY, 0, NULL); }
 void transport_request_init(void) { enqueue(CMD_INIT, 0, NULL); }
 
 void transport_request_trip(const Selection *sel) {
-  char ref[ARG_CAP];
-  snprintf(ref, sizeof(ref), "%s%c%s%c%ld", sel->line, US, sel->direction, US,
-           (long)sel->when);
-  enqueue(CMD_GET_TRIP, MESSAGE_KEY_TRIP_REF, ref);
+  snprintf(s_trip_ref, sizeof(s_trip_ref), "%s%c%s%c%ld", sel->line, US,
+           sel->direction, US, (long)sel->when);
+  enqueue(CMD_GET_TRIP, MESSAGE_KEY_TRIP_REF, s_trip_ref);
 }
 
 void transport_request_toggle_fav(const char *stop_id) {

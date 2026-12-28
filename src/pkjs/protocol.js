@@ -151,7 +151,9 @@ function stopsMessage(stops, limit) {
   };
 }
 
-function tripMessage(stops, limit) {
+// `ref` is the watch's own request reference, sent back so it can tell a late
+// answer for an earlier departure from the one it is waiting for.
+function tripMessage(stops, limit, ref) {
   // the whole run, start to terminus — the watch colors the string up to
   // the vehicle. If it doesn't fit, drop the oldest history first, but
   // never the requested stop ("Current").
@@ -180,6 +182,7 @@ function tripMessage(stops, limit) {
   });
   return {
     MSG_TYPE: MSG.TRIP,
+    TRIP_REF: ref,
     TOTAL: rows.length,
     ROWS: rows.join(RS),
   };
@@ -233,9 +236,12 @@ function markBoarding(stops, stopid, scheduledMs) {
   return idx;
 }
 
-function errorMessage(err) {
+// `ref` only for errors that answer a trip request, see tripMessage
+function errorMessage(err, ref) {
   // uncoded errors are parse failures and API-level ServiceErrors
-  return { MSG_TYPE: MSG.ERROR, ERROR: (err && err.code) || ERR.SERVER };
+  var msg = { MSG_TYPE: MSG.ERROR, ERROR: (err && err.code) || ERR.SERVER };
+  if (ref !== undefined) msg.TRIP_REF = ref;
+  return msg;
 }
 
 module.exports = {

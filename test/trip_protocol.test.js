@@ -77,8 +77,14 @@ test("a packed 40-stop trip of worst-case names fits the 3 KB watch inbox", () =
       cancelled: true,
     });
   }
-  const msg = protocol.tripMessage(stops, 40);
-  assert.ok(msg.ROWS.length < 2600, `ROWS is ${msg.ROWS.length} bytes`);
+  const ref = [
+    "Ersatzv…",
+    "ü".repeat(protocol.MAX_DIRECTION_LENGTH),
+    "1784540820",
+  ].join(protocol.US);
+  const msg = protocol.tripMessage(stops, 40, ref);
+  const bytes = Buffer.byteLength(msg.ROWS + msg.TRIP_REF);
+  assert.ok(bytes < 2600, `ROWS and TRIP_REF are ${bytes} bytes`);
 });
 
 test("tripMessage trims the oldest history first when the run exceeds the limit", () => {
@@ -143,4 +149,20 @@ test("tripMessage never trims away the requested stop", () => {
   const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
   assert.equal(msg.TOTAL, 20);
   assert.ok(rows.some((r) => r[2] === String(protocol.POS.CURRENT)));
+});
+
+// The watch compares the reference byte for byte to drop late responses.
+test("trip responses and trip errors echo the reference, other errors omit it", () => {
+  const ref = ["365", "Rechenberg-Bienenmühle…", "1784540820"].join(
+    protocol.US,
+  );
+  const err = new Error("network error");
+
+  assert.equal(
+    protocol.tripMessage(trip.parse(fixture), 40, ref).TRIP_REF,
+    ref,
+  );
+  assert.equal(protocol.errorMessage(err, ref).TRIP_REF, ref);
+  // a key set to undefined would still count as present
+  assert.ok(!("TRIP_REF" in protocol.errorMessage(err)));
 });

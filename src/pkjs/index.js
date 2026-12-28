@@ -113,8 +113,8 @@ function send(msgs) {
   pump();
 }
 
-function sendError(err) {
-  send([protocol.errorMessage(err)]);
+function sendError(err, ref) {
+  send([protocol.errorMessage(err, ref)]);
 }
 
 function loadLastStop() {
@@ -229,7 +229,7 @@ function sendTrip(ref) {
   var run = tripRuns[ref];
   if (!run) {
     var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
-    if (!d) return sendError({ code: protocol.ERR.NO_TRIP });
+    if (!d) return sendError({ code: protocol.ERR.NO_TRIP }, ref);
     tripRuns = {}; // one followed trip at a time
     run = tripRuns[ref] = {
       tripid: d.id,
@@ -243,19 +243,19 @@ function sendTrip(ref) {
   http.postJson(
     trip.request(run.tripid, time, run.stopid),
     function (err, json) {
-      if (err) return sendError(err);
+      if (err) return sendError(err, ref);
       var stops;
       try {
         stops = trip.parse(json);
       } catch (e) {
-        return sendError(e);
+        return sendError(e, ref);
       }
       if (protocol.markBoarding(stops, run.stopid, run.scheduled) < 0) {
         // wrong run answered (e.g. the previous one running very late);
         // the watch keeps its current view on refresh errors
-        return sendError({ code: protocol.ERR.NO_TRIP });
+        return sendError({ code: protocol.ERR.NO_TRIP }, ref);
       }
-      send([protocol.tripMessage(stops, 40)]);
+      send([protocol.tripMessage(stops, 40, ref)]);
     }
   );
 }
