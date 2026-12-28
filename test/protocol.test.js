@@ -59,6 +59,17 @@ test("groupDepartures merges same line and direction, capping the times", () => 
   assert.equal(groups[1].direction, "Wilder Mann");
 });
 
+test("groupDepartures orders and caps a group's times by realtime, not feed order", () => {
+  const groups = protocol.groupDepartures(
+    [20, 10, 30].map((when) => ({ line: "3", direction: "Coschütz", when })),
+    2,
+  );
+  assert.deepEqual(
+    groups[0].departures.map((d) => d.when),
+    [10, 20],
+  );
+});
+
 test('boardMessage keeps train line names like "ICE 1653" intact', () => {
   const dep = (line) => ({
     id: "1",

@@ -83,11 +83,16 @@ function stripCity(s) {
 }
 
 // Departures that share line and direction collapse into one board row with
-// a list of upcoming times.
+// a list of upcoming times, both ordered soonest first.
 function groupDepartures(departures, maxTimes) {
   var groups = [];
   var byKey = {};
-  departures.forEach(function (d) {
+  // the feed is ordered by scheduled time, but the shown times are realtime,
+  // so delayed vehicles would otherwise sort ahead of punctual ones
+  var soonestFirst = departures.slice().sort(function (a, b) {
+    return a.when - b.when;
+  });
+  soonestFirst.forEach(function (d) {
     var key = d.line + "\x00" + d.direction;
     var g = byKey[key];
     if (!g) {
@@ -96,12 +101,6 @@ function groupDepartures(departures, maxTimes) {
       groups.push(g);
     }
     if (g.departures.length < maxTimes) g.departures.push(d);
-  });
-  // soonest option first: the feed is ordered by scheduled time, but the
-  // shown times are realtime, so delayed vehicles would otherwise sort ahead
-  // of punctual ones
-  groups.sort(function (a, b) {
-    return a.departures[0].when - b.departures[0].when;
   });
   return groups;
 }
