@@ -26,7 +26,8 @@ function parseStop(s) {
     realtime: realtime,
     when: realtime !== null ? realtime : scheduled,
     state: s.State || "Unknown",
-    cancelled: !!(s.CancelReasons && s.CancelReasons.length),
+    cancelled:
+      s.State === "Cancelled" || !!(s.CancelReasons && s.CancelReasons.length),
     // the API labels these Longitude/Latitude but serves GK4 metres
     easting: s.Longitude,
     northing: s.Latitude,
