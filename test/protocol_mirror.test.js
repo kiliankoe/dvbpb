@@ -19,6 +19,7 @@ function read(rel) {
 const dvbSrc = read("src/c/dvb.h");
 const paletteSrc = read("src/c/palette.c");
 const stringsSrc = read("src/c/strings.c");
+const stringsHeader = read("src/c/strings.h");
 
 // Values inside `typedef enum { ... } Name;`, with the shared prefix dropped
 // so the keys line up with the pkjs objects.
@@ -101,6 +102,10 @@ test("every MOT code has a badge color on the watch", () => {
 });
 
 test("every ERR code has a text in both watch locales", () => {
+  assert.partialDeepStrictEqual(
+    protocol.ERR,
+    extractDefines(stringsHeader, "ERR_"),
+  );
   const codes = Object.values(protocol.ERR);
   for (const name of ["ERRORS_DE", "ERRORS_EN"]) {
     const m = stringsSrc.match(

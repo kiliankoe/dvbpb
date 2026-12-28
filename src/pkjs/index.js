@@ -1,6 +1,7 @@
 var favorites = require("./favorites");
 var http = require("./http");
 var protocol = require("./protocol");
+var reminders = require("./reminders");
 var dm = require("./vvo/dm");
 var gk4 = require("./vvo/gk4");
 var pointfinder = require("./vvo/pointfinder");
@@ -127,8 +128,17 @@ function sendDepartures(stopid) {
     } catch (e) {
       return sendError(e);
     }
-    lastBoard = { stopid: String(stopid), departures: board.departures };
-    send([protocol.boardMessage(board, stopid, 15)]);
+    lastBoard = {
+      stopid: String(stopid),
+      stop: board.stop,
+      departures: board.departures,
+    };
+    var reminded = updateReminders(lastBoard);
+    send([
+      protocol.boardMessage(board, stopid, 15, function (d) {
+        return reminded.indexOf(d) >= 0;
+      }),
+    ]);
 
     var previous = loadJson("lastStop", null);
     var known = knownStops[stopid];
@@ -211,19 +221,30 @@ function toggleFavorite(stopid) {
 var tripRuns = {};
 var TRIP_MARGIN_MS = 90000;
 
-function sendTrip(ref) {
+function followedRun(ref) {
   var run = tripRuns[ref];
-  if (!run) {
-    var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
-    if (!d) return sendError({ code: protocol.ERR.NO_TRIP }, ref);
-    tripRuns = {}; // one followed trip at a time
-    run = tripRuns[ref] = {
-      tripid: d.id,
-      stopid: lastBoard.stopid,
-      when: d.when,
-      scheduled: d.scheduled || d.when,
-    };
-  }
+  if (run) return run;
+  var d = lastBoard && protocol.findDeparture(lastBoard.departures, ref);
+  if (!d) return null;
+  run = {
+    tripid: d.id,
+    stopid: lastBoard.stopid,
+    // stays as it was for the query, `live` follows the realtime
+    when: d.when,
+    live: d.when,
+    scheduled: d.scheduled || d.when,
+    line: d.line,
+    direction: d.direction,
+    stop: lastBoard.stop,
+  };
+  tripRuns = {}; // one followed trip at a time
+  tripRuns[ref] = run;
+  return run;
+}
+
+function sendTrip(ref) {
+  var run = followedRun(ref);
+  if (!run) return sendError({ code: protocol.ERR.NO_TRIP }, ref);
   // .NET time token reconstructed from millis; the API ignores the offset
   var time = "/Date(" + (run.when - TRIP_MARGIN_MS) + "-0000)/";
   http.postJson(
@@ -236,14 +257,129 @@ function sendTrip(ref) {
       } catch (e) {
         return sendError(e, ref);
       }
-      if (protocol.markBoarding(stops, run.stopid, run.scheduled) < 0) {
+      var boarding = protocol.markBoarding(stops, run.stopid, run.scheduled);
+      if (boarding < 0) {
         // wrong run answered (e.g. the previous one running very late);
         // the watch keeps its current view on refresh errors
         return sendError({ code: protocol.ERR.NO_TRIP }, ref);
       }
-      send([protocol.tripMessage(stops, 40, ref)]);
+      run.live = stops[boarding].when;
+      updateReminder(run, run.live, stops[boarding].cancelled);
+      send([
+        protocol.tripMessage(
+          stops,
+          40,
+          ref,
+          leadFor(run),
+          loadJson("leads", {})[run.stopid] || DEFAULT_LEAD
+        ),
+      ]);
     }
   );
+}
+
+// --- reminders ---------------------------------------------------------------
+
+var DEFAULT_LEAD = 5;
+
+function leadFor(run) {
+  var reminder = reminders.find(loadJson("reminders", []), run);
+  return reminder ? reminder.lead : 0;
+}
+
+function pinsAllowed(cb) {
+  if (!Pebble.insertTimelinePin) return cb(false);
+  // phone apps without permissions don't have the query either
+  if (!Pebble.permissions) return cb(true);
+  Pebble.permissions.query("Timeline").then(
+    function (state) {
+      cb(state === "granted");
+    },
+    function () {
+      cb(true);
+    }
+  );
+}
+
+function clearReminder(departure) {
+  var list = loadJson("reminders", []);
+  var reminder = reminders.find(list, departure);
+  if (!reminder) return;
+  Pebble.deleteTimelinePin(reminder.id);
+  saveJson("reminders", reminders.remove(list, departure));
+}
+
+function setReminder(ref, lead) {
+  var run = followedRun(ref);
+  function answer(err) {
+    send([protocol.reminderMessage(ref, lead, err)]);
+  }
+  if (!run) return answer({ code: protocol.ERR.NO_TRIP });
+  pinsAllowed(function (allowed) {
+    // waits for the permission as well, or it could overtake an earlier set
+    if (!lead) {
+      clearReminder(run);
+      return answer();
+    }
+    var list = loadJson("reminders", []);
+    var existing = reminders.find(list, run);
+    var reminder = {
+      id: existing ? existing.id : "departure-" + Date.now(),
+      stopid: run.stopid,
+      tripid: run.tripid,
+      scheduled: run.scheduled,
+      when: run.live,
+      lead: lead,
+      line: run.line,
+      direction: run.direction,
+      stop: run.stop,
+    };
+    // when it isn't allowed the phone app drops the pin, but asks the user
+    if (Pebble.insertTimelinePin)
+      Pebble.insertTimelinePin(reminders.pin(reminder, Date.now()));
+    if (!allowed) return answer({ code: protocol.ERR.NO_TIMELINE });
+    saveJson("reminders", reminders.save(list, reminder, Date.now()));
+    var leads = loadJson("leads", {});
+    leads[run.stopid] = lead;
+    saveJson("leads", leads);
+    answer();
+  });
+}
+
+// Updates the reminders from a new board and returns the departures that have
+// one and are still to come.
+function updateReminders(board) {
+  function departureOf(r) {
+    if (r.stopid !== board.stopid) return null;
+    return board.departures.filter(function (d) {
+      return d.id === r.tripid && (d.scheduled || d.when) === r.scheduled;
+    })[0];
+  }
+  loadJson("reminders", []).forEach(function (r) {
+    var d = departureOf(r);
+    if (d) updateReminder(r, d.when, d.cancelled);
+  });
+  return loadJson("reminders", [])
+    .map(departureOf)
+    .filter(function (d) {
+      return d && d.when > Date.now();
+    });
+}
+
+// Keeps a reminder in step with the realtime, which only works while the app
+// is open.
+function updateReminder(departure, when, cancelled) {
+  var now = Date.now();
+  var list = loadJson("reminders", []);
+  var reminder = reminders.find(list, departure);
+  if (!reminder) return;
+  if (cancelled) return clearReminder(departure);
+  if (reminders.hasFired(reminder, now)) return;
+  if (when <= now) return clearReminder(departure);
+  if (when === reminder.when) return;
+  var moved = reminders.reschedule(reminder, when);
+  Pebble.insertTimelinePin(reminders.pin(moved, now));
+  saveJson("reminders", reminders.save(list, moved, now));
 }
 
 // The phone ACKs AppMessages at the transport layer before this JS is even
@@ -284,6 +420,9 @@ Pebble.addEventListener("appmessage", function (e) {
       break;
     case protocol.CMD.GET_TRIP:
       sendTrip(String(p.TRIP_REF));
+      break;
+    case protocol.CMD.SET_REMINDER:
+      setReminder(String(p.TRIP_REF), p.REMINDER);
       break;
     case protocol.CMD.TOGGLE_FAV:
       toggleFavorite(String(p.STOP_ID));

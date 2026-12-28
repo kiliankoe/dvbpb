@@ -146,6 +146,68 @@ test("boardMessage sets the cancelled flag on the time entry", () => {
   assert.equal(times, "60:" + protocol.FLAG.CANCELLED);
 });
 
+test("a reminded departure is kept when sooner ones fill up its group", () => {
+  const [group] = protocol.groupDepartures(
+    [10, 20, 30].map((when) => ({ line: "3", direction: "Coschütz", when })),
+    2,
+    (d) => d.when === 30,
+  );
+  assert.deepEqual(
+    group.departures.map((d) => d.when),
+    [10, 30],
+  );
+});
+
+test("boardMessage pins the group of a reminded departure and marks only that time", () => {
+  const dep = (line, minute, extra) => ({
+    id: `${line}-${minute}`,
+    line,
+    direction: "Coschütz",
+    mot: "Tram",
+    scheduled: minute * 60000,
+    realtime: null,
+    when: minute * 60000,
+    delayMinutes: 0,
+    cancelled: false,
+    occupancy: null,
+    ...extra,
+  });
+  const board = {
+    stop: "Hauptbahnhof",
+    place: "Dresden",
+    departures: [
+      dep("1", 1),
+      dep("2", 2),
+      dep("3", 3),
+      dep("4", 4),
+      // not the group's next departure, and in a group beyond the limit
+      dep("4", 5, { delayMinutes: 1, occupancy: "ManySeats" }),
+    ],
+  };
+  const msg = protocol.boardMessage(
+    board,
+    "33000028",
+    3,
+    (d) => d.id === "4-5",
+  );
+  const rows = msg.ROWS.split(protocol.RS).map((r) => r.split(protocol.US));
+  assert.deepEqual(
+    rows.map((f) => f[0]),
+    ["4", "1", "2"],
+  );
+
+  const [next, reminded] = rows[0][3].split(protocol.TS);
+  assert.equal(next, "240:0");
+  const [when, flags] = reminded.split(":").map(Number);
+  assert.equal(when, 300);
+  const { MASK, SHIFT } = protocol.OCC;
+  assert.equal((flags >> SHIFT) & MASK, protocol.OCC_CODES.ManySeats);
+  assert.equal(
+    flags & ~(MASK << SHIFT),
+    protocol.FLAG.DELAYED | protocol.FLAG.REMINDER,
+  );
+});
+
 test("stopsMessage packs stops into one message", () => {
   const pointfinder = require("../src/pkjs/vvo/pointfinder");
   const coordFixture = require("./fixtures/pointfinder_coord.json");

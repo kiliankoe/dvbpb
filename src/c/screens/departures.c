@@ -101,7 +101,7 @@ void departures_reset(const char *title) {
 void departures_set_board(const Board *board) {
   // a refresh reorders the board; hold position on the item that anchors the
   // view — the cursor normally, the top visible row while the cursor is
-  // hidden — unless that sat at the top, which should track the soonest
+  // hidden — unless that sat at the top, which should stay the first row
   int anchor = d.cursor_hidden ? d.scroll : d.cursor;
   char prev_key[ITEM_KEY_CAP] = "";
   if (d.has_board && anchor > 0)
@@ -283,7 +283,7 @@ static void draw(Screen *scr, GContext *ctx) {
   const char *title = d.has_board          ? d.board.stop
                       : d.pending_title[0] ? d.pending_title
                                            : "DVB";
-  draw_header(ctx, title, clock, paint.fg, paint.bg);
+  draw_header(ctx, title, clock, paint.fg, paint.bg, false);
 
   int16_t top = layout.header_height + 2;
   if (d.error) {
@@ -296,7 +296,7 @@ static void draw(Screen *scr, GContext *ctx) {
     design()->draw_board(ctx);
   }
 
-  if (d.picking >= 0) draw_pill(ctx, DESIGNS[d.picking]->name());
+  if (d.picking >= 0) draw_pill(ctx, DESIGNS[d.picking]->name(), false);
 }
 
 Screen *departures_screen(void) {

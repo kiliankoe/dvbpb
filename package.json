@@ -39,15 +39,25 @@
       "ERROR",
       "STOP_NAME",
       "ROWS",
-      "READY"
+      "READY",
+      "REMINDER",
+      "LAST_LEAD"
     ],
     "resources": {
       "media": []
     },
     "usesPermissions": [
-      "Location",
+      {
+        "name": "Location",
+        "required": true
+      },
+      {
+        "name": "Timeline",
+        "required": false
+      },
       {
         "name": "Internet",
+        "required": true,
         "parameters": {
           "domains": [
             "webapi.vvo-online.de"

@@ -57,11 +57,12 @@ void fit_text(char *dst, size_t cap, const char *src, GFont font, int max_w);
 void fill(GContext *ctx, GColor color, int16_t x, int16_t y, int16_t w,
           int16_t h);
 
+// `bell` marks a departure with a reminder.
 void draw_header(GContext *ctx, const char *title, const char *right,
-                 GColor bg, GColor fg);
+                 GColor bg, GColor fg, bool bell);
 
 // Label floating over the bottom of a screen.
-void draw_pill(GContext *ctx, const char *text);
+void draw_pill(GContext *ctx, const char *text, bool bell);
 
 // Occupancy strip: one bottom-aligned bar per departure of a group, taller
 // the fuller the vehicle, so its shape answers whether waiting pays. Drawn by

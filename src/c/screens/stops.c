@@ -185,7 +185,7 @@ static void draw(Screen *scr, GContext *ctx) {
   char clock[8];
   now_text(clock, sizeof(clock));
   fill(ctx, paint.bg, 0, 0, layout.width, layout.height);
-  draw_header(ctx, S->nearby, clock, paint.fg, paint.bg);
+  draw_header(ctx, S->nearby, clock, paint.fg, paint.bg, false);
 
   int16_t top = layout.header_height + 2;
   if (s.error) {

@@ -153,8 +153,19 @@ void fill(GContext *ctx, GColor color, int16_t x, int16_t y, int16_t w,
   graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
 }
 
+#define BELL_W 9
+
+// drawn by hand, the fonts have no glyph for it
+static void draw_bell(GContext *ctx, GColor color, int16_t x, int16_t y) {
+  fill(ctx, color, x + 4, y, 1, 1);
+  fill(ctx, color, x + 2, y + 1, 5, 2);
+  fill(ctx, color, x + 1, y + 3, 7, 4);
+  fill(ctx, color, x, y + 7, BELL_W, 2);
+  fill(ctx, color, x + 3, y + 10, 3, 1);
+}
+
 void draw_header(GContext *ctx, const char *title, const char *right, GColor bg,
-                 GColor fg) {
+                 GColor fg, bool bell) {
   fill(ctx, bg, 0, 0, layout.width, layout.header_height);
   char buf[TRIP_NAME_CAP + 8];
   if (layout.round) {
@@ -166,8 +177,10 @@ void draw_header(GContext *ctx, const char *title, const char *right, GColor bg,
     draw_text_at(ctx, buf, paint.bold, fg,
                  (layout.width - text_width(buf, paint.bold)) / 2,
                  layout.header_height - 24);
+    if (bell) draw_bell(ctx, fg, (layout.width - BELL_W) / 2, 7);
   } else {
-    int max_w = layout.width - layout.inset * 2 - (right ? 44 : 0);
+    int max_w = layout.width - layout.inset * 2 - (right ? 44 : 0) -
+                (bell ? BELL_W + 4 : 0);
     fit_text(buf, sizeof(buf), title, paint.bold, max_w);
     draw_text_at(ctx, buf, paint.bold, fg, layout.inset, 4);
     if (right) {
@@ -175,18 +188,24 @@ void draw_header(GContext *ctx, const char *title, const char *right, GColor bg,
                    layout.width - layout.inset - text_width(right, paint.small),
                    8);
     }
+    if (bell) {
+      int right_w = right ? text_width(right, paint.small) + 5 : 0;
+      draw_bell(ctx, fg, layout.width - layout.inset - right_w - BELL_W, 10);
+    }
   }
 }
 
-void draw_pill(GContext *ctx, const char *text) {
-  int w = text_width(text, paint.bold);
+void draw_pill(GContext *ctx, const char *text, bool bell) {
+  int bell_w = bell ? BELL_W + 6 : 0;
+  int w = bell_w + text_width(text, paint.bold);
   // clear of the clock in the bottom arc on round screens
   int16_t y = layout.height - (layout.round ? 48 : 32);
   int16_t x = (layout.width - w - 20) / 2;
   // outlined, or it would blend into the white boarding band on b/w watches
   fill(ctx, paint.bg, x - 2, y - 2, w + 24, 28);
   fill(ctx, paint.fg, x, y, w + 20, 24);
-  draw_text_at(ctx, text, paint.bold, paint.bg, x + 10, y + 2);
+  if (bell) draw_bell(ctx, paint.bg, x + 10, y + 6);
+  draw_text_at(ctx, text, paint.bold, paint.bg, x + 10 + bell_w, y + 2);
 }
 
 #define OCC_BAR_W 4

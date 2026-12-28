@@ -13,6 +13,10 @@ typedef struct {
   const char *grouped;
   const char *focus;
   const char *classic;
+  const char *lead_format;  // takes the minutes
+  const char *no_reminder;
+  const char *too_late;
+  const char *cancelled;
 } Strings;
 
 extern const Strings *S;
@@ -20,4 +24,5 @@ extern const Strings *S;
 void strings_init(void);
 
 // codes mirror ERR in src/pkjs/protocol.js
+#define ERR_NETWORK 2
 const char *error_text(int code);

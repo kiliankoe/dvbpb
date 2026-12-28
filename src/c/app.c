@@ -38,6 +38,9 @@ static Screen *s_trip;
 static Screen *s_stack[MAX_STACK];
 static int s_depth;
 
+// A reminder set or cleared on the trip screen moves its line on the board.
+static bool s_board_outdated;
+
 void app_mark_dirty(void) {
   if (s_layer) layer_mark_dirty(s_layer);
 }
@@ -79,7 +82,8 @@ static void pop(void) {
   if (t == s_stops && !stops_has_data()) transport_request_nearby();
   // a stay on the trip screen leaves the board stale; top it up right away
   if (t == s_departures && departures_has_board() &&
-      departures_age() > STALE_SECONDS) {
+      (s_board_outdated || departures_age() > STALE_SECONDS)) {
+    s_board_outdated = false;
     transport_request_departures(departures_stop_id());
   }
 }
@@ -99,7 +103,19 @@ static void on_stops(const Stop *list, int count, int total) {
   if (!stack_contains(s_stops)) set_stack(s_stops, NULL);
 }
 
-static void on_trip(const TripStop *list, int count) { trip_set(list, count); }
+static void on_trip(const TripStop *list, int count, int lead, int last_lead) {
+  trip_set(list, count, lead, last_lead);
+}
+
+static void on_reminder(int lead, const char *error) {
+  trip_set_reminder(lead, error);
+  if (error) return;
+  if (top() == s_departures && departures_has_board()) {
+    transport_request_departures(departures_stop_id());
+  } else {
+    s_board_outdated = true;
+  }
+}
 
 static void on_error(const char *reason) {
   Screen *t = top();
@@ -283,12 +299,13 @@ int main(void) {
   s_trip = trip_screen();
   departures_set_callback(select_departure);
   stops_set_callbacks(select_stop, toggle_fav);
-  trip_set_callback(follow_departure);
+  trip_set_callbacks(follow_departure, transport_request_reminder);
 
   static const TransportHandlers handlers = {
       .on_board = on_board,
       .on_stops = on_stops,
       .on_trip = on_trip,
+      .on_reminder = on_reminder,
       .on_error = on_error,
   };
   transport_init(&handlers);

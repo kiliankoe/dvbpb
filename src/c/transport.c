@@ -25,6 +25,7 @@ typedef struct {
   uint32_t key;
   bool has_arg;
   char arg[ARG_CAP];
+  int lead;  // CMD_SET_REMINDER only
 } Request;
 
 static TransportHandlers s_handlers;
@@ -140,6 +141,8 @@ static void pump(void) {
   const Request *req = &s_queue[0];
   dict_write_int32(it, MESSAGE_KEY_CMD, req->cmd);
   if (req->has_arg) dict_write_cstring(it, req->key, req->arg);
+  if (req->cmd == CMD_SET_REMINDER)
+    dict_write_int32(it, MESSAGE_KEY_REMINDER, req->lead);
   if (app_message_outbox_send() != APP_MSG_OK) {
     if (!s_retry) s_retry = app_timer_register(RETRY_MS, retry_timer, NULL);
     return;
@@ -147,7 +150,7 @@ static void pump(void) {
   s_in_flight = true;
 }
 
-static void enqueue(Cmd cmd, uint32_t key, const char *arg) {
+static void enqueue_lead(Cmd cmd, uint32_t key, const char *arg, int lead) {
   if (s_queued >= QUEUE_DEPTH) {
     // drop the oldest rather than the newest: a stale refresh matters less
     // than whatever the user just asked for. One in flight has to stay, its
@@ -161,11 +164,16 @@ static void enqueue(Cmd cmd, uint32_t key, const char *arg) {
   req->cmd = cmd;
   req->key = key;
   req->has_arg = arg != NULL;
+  req->lead = lead;
   if (arg) {
     strncpy(req->arg, arg, ARG_CAP - 1);
     req->arg[ARG_CAP - 1] = '\0';
   }
   pump();
+}
+
+static void enqueue(Cmd cmd, uint32_t key, const char *arg) {
+  enqueue_lead(cmd, key, arg, 0);
 }
 
 static void dequeue(void) {
@@ -254,6 +262,7 @@ static void parse_times(BoardRow *row, const Slice *field) {
     d->when = slice_int(&when);
     d->cancelled = (bits & FLAG_CANCELLED) != 0;
     d->delayed = (bits & FLAG_DELAYED) != 0;
+    d->reminder = (bits & FLAG_REMINDER) != 0;
     d->occupancy = (bits >> OCC_SHIFT) & OCC_MASK;
   }
 }
@@ -348,7 +357,17 @@ static void handle_trip(DictionaryIterator *it) {
       count++;
     }
   }
-  if (s_handlers.on_trip) s_handlers.on_trip(s_trip, count);
+  if (s_handlers.on_trip)
+    s_handlers.on_trip(s_trip, count,
+                       tuple_int(dict_find(it, MESSAGE_KEY_REMINDER)),
+                       tuple_int(dict_find(it, MESSAGE_KEY_LAST_LEAD)));
+}
+
+static void handle_reminder(DictionaryIterator *it) {
+  Tuple *error = dict_find(it, MESSAGE_KEY_ERROR);
+  if (s_handlers.on_reminder)
+    s_handlers.on_reminder(tuple_int(dict_find(it, MESSAGE_KEY_REMINDER)),
+                           error ? error_text(tuple_int(error)) : NULL);
 }
 
 static void inbox_received(DictionaryIterator *it, void *ctx) {
@@ -365,6 +384,9 @@ static void inbox_received(DictionaryIterator *it, void *ctx) {
       break;
     case MSG_TRIP:
       handle_trip(it);
+      break;
+    case MSG_REMINDER:
+      handle_reminder(it);
       break;
     case MSG_ERROR:
       // errors arrive as codes; the texts live watch-side, localized
@@ -405,6 +427,10 @@ void transport_request_trip(const Selection *sel) {
   snprintf(s_trip_ref, sizeof(s_trip_ref), "%s%c%s%c%ld", row->line, US,
            row->direction, US, (long)row->times[sel->slot].when);
   enqueue(CMD_GET_TRIP, MESSAGE_KEY_TRIP_REF, s_trip_ref);
+}
+
+void transport_request_reminder(int lead) {
+  enqueue_lead(CMD_SET_REMINDER, MESSAGE_KEY_TRIP_REF, s_trip_ref, lead);
 }
 
 void transport_request_toggle_fav(const char *stop_id) {

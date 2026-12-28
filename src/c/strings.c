@@ -12,6 +12,10 @@ static const Strings DE = {
     .grouped = "Gruppiert",
     .focus = "Fokus",
     .classic = "Klassisch",
+    .lead_format = "%d' vorher",
+    .no_reminder = "Keine Erinnerung",
+    .too_late = "Zu spät",
+    .cancelled = "Fällt aus",
 };
 
 static const Strings EN = {
@@ -24,12 +28,18 @@ static const Strings EN = {
     .grouped = "Grouped",
     .focus = "Focus",
     .classic = "Classic",
+    .lead_format = "%d' before",
+    .no_reminder = "No reminder",
+    .too_late = "Too late",
+    .cancelled = "Cancelled",
 };
 
 static const char *const ERRORS_DE[] = {"Serverfehler", "Keine Verbindung",
-                                        "Keine Antwort", "Fahrt unbekannt"};
+                                        "Keine Antwort", "Fahrt unbekannt",
+                                        "Timeline erlauben"};
 static const char *const ERRORS_EN[] = {"Server error", "No connection",
-                                        "No response", "Trip unknown"};
+                                        "No response", "Trip unknown",
+                                        "Allow Timeline"};
 
 const Strings *S = &EN;
 static bool s_de;
@@ -42,6 +52,6 @@ void strings_init(void) {
 
 const char *error_text(int code) {
   const char *const *table = s_de ? ERRORS_DE : ERRORS_EN;
-  if (code < 1 || code > 4) code = 1;
+  if (code < 1 || code > (int)ARRAY_LENGTH(ERRORS_EN)) code = 1;
   return table[code - 1];
 }

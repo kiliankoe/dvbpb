@@ -14,11 +14,21 @@ typedef struct {
   uint8_t slot;
 } FlatRef;
 
-// Flattened, time-sorted view of the grouped wire rows, rebuilt only when the
-// board is replaced so scrolling doesn't redo the sort.
+// Flattened view of the grouped wire rows, departures with a reminder first and
+// the rest by time, rebuilt only when the board is replaced so scrolling doesn't
+// redo the sort.
 static FlatRef s_flat[MAX_FLAT];
 static int s_flat_count;
 static uint32_t s_flat_gen;
+
+static bool goes_before(const DepTime *a, const DepTime *b) {
+  if (a->reminder != b->reminder) return a->reminder;
+  return a->when < b->when;
+}
+
+static const DepTime *ref_time(FlatRef ref) {
+  return &departures_board()->rows[ref.row].times[ref.slot];
+}
 
 static void build_flat(void) {
   const Board *b = departures_board();
@@ -31,12 +41,11 @@ static void build_flat(void) {
       s_flat_count++;
     }
   }
-  // insertion sort by departure time; the list is short and nearly ordered
+  // insertion sort; the list is short and nearly ordered
   for (int i = 1; i < s_flat_count; i++) {
     FlatRef key = s_flat[i];
-    time_t kw = b->rows[key.row].times[key.slot].when;
     int j = i - 1;
-    while (j >= 0 && b->rows[s_flat[j].row].times[s_flat[j].slot].when > kw) {
+    while (j >= 0 && goes_before(ref_time(key), ref_time(s_flat[j]))) {
       s_flat[j + 1] = s_flat[j];
       j--;
     }
@@ -56,7 +65,7 @@ static const BoardRow *flat_row(int i) {
 }
 
 static const DepTime *flat_time(int i) {
-  return &departures_board()->rows[s_flat[i].row].times[s_flat[i].slot];
+  return ref_time(s_flat[i]);
 }
 
 static const char *name(void) { return S->classic; }
@@ -106,6 +115,12 @@ static void draw_board(GContext *ctx) {
   }
   if (col_w > 56) col_w = 56;
 
+  // not always the first row, a departure with a reminder may sit above it
+  int next = 0;
+  for (int i = 1; i < s_flat_count; i++) {
+    if (flat_time(i)->when < flat_time(next)->when) next = i;
+  }
+
   int16_t y = layout.header_height + 2;
   for (int i = departures_scroll(); i < s_flat_count; i++) {
     int16_t inset = row_inset(y, ROW_H);
@@ -135,7 +150,7 @@ static void draw_board(GContext *ctx) {
     // amber only on the very next departure, like the grouped board
     GColor eta_color = sel                        ? paint.bg
                        : t->cancelled             ? paint.muted
-                       : (i == 0 && t->delayed)   ? paint.delay
+                       : (i == next && t->delayed) ? paint.delay
                                                   : paint.fg;
     draw_text_at(ctx, eta, paint.bold, eta_color, tx, y + 4);
     if (t->cancelled) fill(ctx, eta_color, tx - 1, y + 13, tw + 2, 2);

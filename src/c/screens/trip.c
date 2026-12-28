@@ -11,6 +11,10 @@
 
 #define PILL_MS 3000
 
+// Minutes ahead a reminder can be set, 0 clears it.
+static const uint8_t LEADS[] = {0, 1, 5, 10, 15, 20};
+#define LEAD_COUNT ((int)ARRAY_LENGTH(LEADS))
+
 static struct {
   Screen base;
   Selection ref;
@@ -24,7 +28,14 @@ static struct {
   // Names the departure after a switch: the view opens at the vehicle, so the
   // boarding stop and its countdown may be off screen.
   AppTimer *pill;
+  char notice[32];  // takes the pill over from the departure when not empty
+  bool notice_bell;
+  int lead;      // minutes ahead a reminder is set, 0 for none
+  int last_lead;
+  bool waiting;  // for the phone to confirm a reminder
+  int picking;   // index into LEADS, -1 when not picking
   void (*on_select)(const Selection *);
+  void (*on_remind)(int lead);
 } t;
 
 // Rounded up: a stop 30 s out reads "1'"; once the time passes, the caller
@@ -117,14 +128,116 @@ static void keep_centered(void) {
   if (t.locked && row > mid) t.scroll = clamp_scroll(passed - mid);
 }
 
-static void pill_expired(void *ctx) {
-  t.pill = NULL;
-  app_mark_dirty();
-}
-
 static void hide_pill(void) {
   if (t.pill) app_timer_cancel(t.pill);
   t.pill = NULL;
+}
+
+static void pill_expired(void *ctx);
+
+static void show_pill(const char *notice) {
+  hide_pill();
+  t.notice_bell = false;
+  snprintf(t.notice, sizeof(t.notice), "%s", notice);
+  t.pill = app_timer_register(PILL_MS, pill_expired, NULL);
+  app_mark_dirty();
+}
+
+static void pill_expired(void *ctx) {
+  t.pill = NULL;
+  if (t.waiting) {
+    t.waiting = false;
+    show_pill(error_text(ERR_NETWORK));
+  }
+  app_mark_dirty();
+}
+
+// NULL until the trip is loaded
+static const TripStop *boarding_stop(void) {
+  for (int i = 0; i < t.count; i++) {
+    if (t.stops[i].pos == POS_CURRENT) return &t.stops[i];
+  }
+  return NULL;
+}
+
+// The loaded trip refreshes, the times copied from the board do not.
+static time_t boarding_time(void) {
+  const TripStop *stop = boarding_stop();
+  return stop ? stop->when : t.ref.row.times[t.ref.slot].when;
+}
+
+static bool in_time(int lead) {
+  return boarding_time() - lead * 60 > now_seconds();
+}
+
+// Until the departure and not just until it reminds, like its line on the board.
+static bool has_reminder(void) { return t.lead > 0 && in_time(0); }
+
+static void lead_text(char *dst, size_t cap, int lead) {
+  if (lead == 0) {
+    snprintf(dst, cap, "%s", S->no_reminder);
+  } else {
+    snprintf(dst, cap, S->lead_format, lead);
+  }
+}
+
+static bool offered(int i) {
+  return LEADS[i] == 0 ? has_reminder() : in_time(LEADS[i]);
+}
+
+static void step_picker(int dir) {
+  for (int n = 1; n < LEAD_COUNT; n++) {
+    int i = (t.picking + n * dir + n * LEAD_COUNT) % LEAD_COUNT;
+    if (!offered(i)) continue;
+    t.picking = i;
+    app_mark_dirty();
+    return;
+  }
+}
+
+// Opens on the lead that is set or was last used here, or the longest one
+// still possible below it.
+static void open_picker(void) {
+  // the reminder's state arrives with the trip
+  if (!t.loaded) return;
+  const TripStop *stop = boarding_stop();
+  if (t.ref.row.times[t.ref.slot].cancelled || (stop && stop->cancelled)) {
+    show_pill(S->cancelled);
+    return;
+  }
+  if (!in_time(LEADS[1]) && !has_reminder()) {
+    show_pill(S->too_late);
+    return;
+  }
+  int wanted = has_reminder() ? t.lead : t.last_lead;
+  t.picking = in_time(LEADS[1]) ? 1 : 0;
+  for (int i = 2; i < LEAD_COUNT; i++) {
+    if (LEADS[i] <= wanted && in_time(LEADS[i])) t.picking = i;
+  }
+  t.waiting = false;
+  hide_pill();
+  app_mark_dirty();
+}
+
+static void pick_lead(void) {
+  int lead = LEADS[t.picking];
+  t.picking = -1;
+  if (lead > 0 && !in_time(lead)) {
+    show_pill(S->too_late);
+    return;
+  }
+  t.waiting = true;
+  show_pill("…");
+  t.on_remind(lead);
+}
+
+void trip_set_reminder(int lead, const char *error) {
+  t.waiting = false;
+  if (!error) t.lead = lead;
+  char text[sizeof(t.notice)];
+  lead_text(text, sizeof(text), lead);
+  show_pill(error ? error : text);
+  t.notice_bell = !error && lead > 0;
 }
 
 // The group's next departure still worth following, wrapping around to the
@@ -146,9 +259,7 @@ static void select_next(void) {
     next.slot = slot;
     t.on_select(&next);
   }
-  hide_pill();
-  t.pill = app_timer_register(PILL_MS, pill_expired, NULL);
-  app_mark_dirty();
+  show_pill("");
 }
 
 void trip_reset(const Selection *sel) {
@@ -156,17 +267,22 @@ void trip_reset(const Selection *sel) {
   t.ref = *sel;
   t.has_ref = true;
   t.count = 0;
+  t.lead = 0;
+  t.waiting = false;
+  t.picking = -1;
   t.loaded = false;
   t.error = NULL;
   t.scroll = 0;
   t.locked = true;
 }
 
-void trip_set(const TripStop *stops, int count) {
+void trip_set(const TripStop *stops, int count, int lead, int last_lead) {
   bool first = !t.loaded;
   if (count > MAX_TRIP_STOPS) count = MAX_TRIP_STOPS;
   memcpy(t.stops, stops, sizeof(TripStop) * count);
   t.count = count;
+  t.lead = lead;
+  t.last_lead = last_lead;
   t.loaded = true;
   t.error = NULL;
   // open with the vehicle no lower than the second row, so the first glance
@@ -187,8 +303,18 @@ static void set_error(Screen *scr, const char *reason) {
 }
 
 static void on_button(Screen *scr, ButtonAction which) {
+  if (t.picking >= 0) {
+    if (which == BTN_UP) step_picker(1);
+    else if (which == BTN_DOWN) step_picker(-1);
+    else pick_lead();
+    return;
+  }
   if (which == BTN_SELECT) {
     select_next();
+    return;
+  }
+  if (which == BTN_SELECT_LONG) {
+    open_picker();
     return;
   }
   if (!t.loaded) return;
@@ -204,6 +330,14 @@ static void on_button(Screen *scr, ButtonAction which) {
   // the middle with the lock still down, losing it for good.
   t.locked = last_passed() - t.scroll <= mid_row();
   app_mark_dirty();
+}
+
+// Back closes the picker instead of popping the screen.
+static bool on_back(Screen *scr) {
+  if (t.picking < 0) return false;
+  t.picking = -1;
+  app_mark_dirty();
+  return true;
 }
 
 static void tick(Screen *scr) {
@@ -223,15 +357,12 @@ static void drag_by(Screen *scr, int dir) {
 
 // the stops are nothing to pick from, so a tap anywhere acts like Select
 static void on_tap(Screen *scr, int16_t y) { on_button(scr, BTN_SELECT); }
-#endif
 
-// The loaded trip refreshes, the times copied from the board do not.
-static time_t boarding_time(void) {
-  for (int i = 0; i < t.count; i++) {
-    if (t.stops[i].pos == POS_CURRENT) return t.stops[i].when;
-  }
-  return t.ref.row.times[t.ref.slot].when;
+static void on_long_press(Screen *scr, int16_t y) {
+  // the picker takes a hold to open, and a tap to settle
+  if (t.picking < 0) on_button(scr, BTN_SELECT_LONG);
 }
+#endif
 
 static void draw_departure_pill(GContext *ctx) {
   char text[24];
@@ -245,7 +376,7 @@ static void draw_departure_pill(GContext *ctx) {
   } else {
     snprintf(text, sizeof(text), "%d/%d", nth, count);
   }
-  draw_pill(ctx, text);
+  draw_pill(ctx, text, false);
 }
 
 static void draw(Screen *scr, GContext *ctx) {
@@ -262,7 +393,7 @@ static void draw(Screen *scr, GContext *ctx) {
     strncpy(title, S->trip, sizeof(title) - 1);
     title[sizeof(title) - 1] = '\0';
   }
-  draw_header(ctx, title, clock, mot, paint.badge_text);
+  draw_header(ctx, title, clock, mot, paint.badge_text, has_reminder());
 
   int16_t top = layout.header_height + 2;
   if (t.error) {
@@ -366,23 +497,35 @@ static void draw(Screen *scr, GContext *ctx) {
     // clock in the bottom arc, where rows no longer fit
     draw_centered(ctx, clock, paint.small, paint.muted, layout.height - 18);
   }
-  if (t.pill) draw_departure_pill(ctx);
+  if (t.picking >= 0) {
+    char text[sizeof(t.notice)];
+    lead_text(text, sizeof(text), LEADS[t.picking]);
+    draw_pill(ctx, text, LEADS[t.picking] > 0);
+  } else if (t.pill && t.notice[0]) {
+    draw_pill(ctx, t.notice, t.notice_bell);
+  } else if (t.pill) {
+    draw_departure_pill(ctx);
+  }
 }
 
 Screen *trip_screen(void) {
   t.base.draw = draw;
   t.base.on_button = on_button;
-  t.base.on_back = NULL;
+  t.base.on_back = on_back;
   t.base.tick = tick;
   t.base.set_error = set_error;
 #ifdef PBL_TOUCH
   t.base.scroll_step = scroll_step;
   t.base.drag_by = drag_by;
   t.base.on_tap = on_tap;
+  t.base.on_long_press = on_long_press;
 #endif
+  t.picking = -1;
   return &t.base;
 }
 
-void trip_set_callback(void (*on_select)(const Selection *)) {
+void trip_set_callbacks(void (*on_select)(const Selection *),
+                        void (*on_remind)(int lead)) {
   t.on_select = on_select;
+  t.on_remind = on_remind;
 }

@@ -12,6 +12,7 @@ typedef enum {
   MSG_BOARD = 1,
   MSG_STOPS = 3,
   MSG_TRIP = 5,
+  MSG_REMINDER = 7,
   MSG_ERROR = 9,
 } MsgType;
 
@@ -21,11 +22,13 @@ typedef enum {
   CMD_INIT = 3,
   CMD_GET_TRIP = 4,
   CMD_TOGGLE_FAV = 5,
+  CMD_SET_REMINDER = 6,
 } Cmd;
 
 #define FLAG_CANCELLED 1
 #define FLAG_DELAYED 2
-// occupancy level rides in the flag bits above FLAG:
+#define FLAG_REMINDER 16
+// occupancy level rides in the flag bits between DELAYED and REMINDER:
 // 0 unknown, 1 many seats, 2 few seats, 3 standing only
 #define OCC_SHIFT 2
 #define OCC_MASK 3
@@ -52,6 +55,7 @@ typedef struct {
   uint8_t occupancy;
   bool delayed;
   bool cancelled;
+  bool reminder;
 } DepTime;
 
 typedef struct {

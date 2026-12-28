@@ -166,3 +166,27 @@ test("trip responses and trip errors echo the reference, other errors omit it", 
   // a key set to undefined would still count as present
   assert.ok(!("TRIP_REF" in protocol.errorMessage(err)));
 });
+
+test("tripMessage carries the set reminder and the last used lead", () => {
+  const stops = trip.parse(fixture);
+  const set = protocol.tripMessage(stops, 40, "ref", 5, 10);
+  assert.equal(set.REMINDER, 5);
+  assert.equal(set.LAST_LEAD, 10);
+
+  // 0 has to be sent, it tells the watch that no reminder is set
+  assert.equal(protocol.tripMessage(stops, 40, "ref", 0, 10).REMINDER, 0);
+});
+
+test("reminderMessage carries ERROR only when the request failed", () => {
+  const ok = {
+    MSG_TYPE: protocol.MSG.REMINDER,
+    TRIP_REF: "ref",
+    REMINDER: 5,
+  };
+  assert.notEqual(protocol.MSG.REMINDER, undefined);
+  assert.deepEqual(protocol.reminderMessage("ref", 5), ok);
+  assert.deepEqual(protocol.reminderMessage("ref", 5, { code: 3 }), {
+    ...ok,
+    ERROR: 3,
+  });
+});

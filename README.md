@@ -7,6 +7,7 @@ Targets six platforms: emery (Pebble Time 2), gabbro (Pebble Round 2) and flint 
 On launching the phone geolocates, if you're close enough to the last-used stop it opens that right away, otherwise it offers the nearby stops to pick from. Mark a stop as your favorite by long-pressing Select, it will then stay in the list.
 The app groups departures by line and direction, counting down in realtime and refreshing every 30 s, marking any potential delays and cancellations. Long-press Select to switch between three departure board designs (two on the smaller screens, see below).
 Select on a departure opens the vehicle's whole trip, showing its current position (updating live) and your boarding stop. Scroll down to see how long until it reaches your destination. If you can't catch that one, press Select again (or tap) for the next departure of the same line and direction.
+Long-press Select on a trip to be reminded 1, 5, 10, 15 or 20 minutes before it leaves your stop. The reminder is a timeline pin, so it arrives with the app closed or the phone out of reach, but it only follows delays and cancellations while the app is open. The Pebble app has to allow _Timeline_ for this app and asks the first time. The line stays at the top of the board until that departure has left. To remove a reminder, clear it in the app: the app doesn't notice when the pin is removed on the timeline and may add it again.
 
 ## Screenshots
 

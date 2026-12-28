@@ -13,6 +13,7 @@ var MSG = {
   BOARD: 1,
   STOPS: 3,
   TRIP: 5,
+  REMINDER: 7,
   ERROR: 9,
 };
 
@@ -22,6 +23,7 @@ var CMD = {
   INIT: 3,
   GET_TRIP: 4,
   TOGGLE_FAV: 5,
+  SET_REMINDER: 6,
 };
 
 // trip stop positions on the wire
@@ -34,10 +36,12 @@ var POS = {
 var FLAG = {
   CANCELLED: 1,
   DELAYED: 2,
+  REMINDER: 16,
 };
 
-// Occupancy rides in the flag bits above FLAG, ordered by how full the
-// vehicle is; 0 means unknown (dm.js already nulls the API's "Unknown").
+// Occupancy rides in the flag bits between DELAYED and REMINDER, ordered by how
+// full the vehicle is; 0 means unknown (dm.js already nulls the API's
+// "Unknown").
 var OCC = { SHIFT: 2, MASK: 3 };
 var OCC_CODES = { ManySeats: 1, FewSeats: 2, StandingOnly: 3 };
 
@@ -48,6 +52,7 @@ var ERR = {
   NETWORK: 2,
   TIMEOUT: 3,
   NO_TRIP: 4,
+  NO_TIMELINE: 5,
 };
 
 // Wire-size guards only — the watch fits text to the actual row width.
@@ -83,8 +88,9 @@ function stripCity(s) {
 }
 
 // Departures that share line and direction collapse into one board row with
-// a list of upcoming times, both ordered soonest first.
-function groupDepartures(departures, maxTimes) {
+// a list of upcoming times, both ordered soonest first. One with a reminder
+// takes the last place rather than being cut off.
+function groupDepartures(departures, maxTimes, hasReminder) {
   var groups = [];
   var byKey = {};
   // the feed is ordered by scheduled time, but the shown times are realtime,
@@ -101,18 +107,37 @@ function groupDepartures(departures, maxTimes) {
       groups.push(g);
     }
     if (g.departures.length < maxTimes) g.departures.push(d);
+    else if (hasReminder && hasReminder(d)) g.departures[maxTimes - 1] = d;
   });
   return groups;
 }
 
-function boardMessage(board, stopid, limit) {
-  var rows = groupDepartures(board.departures, 4)
+// `hasReminder` tells whether a departure has a reminder. Its group goes to the
+// top, or it could drop off the board once the sooner departures have left.
+function boardMessage(board, stopid, limit, hasReminder) {
+  hasReminder =
+    hasReminder ||
+    function () {
+      return false;
+    };
+  var groups = groupDepartures(board.departures, 4, hasReminder);
+  function isPinned(g) {
+    return g.departures.some(hasReminder);
+  }
+  var rows = groups
+    .filter(isPinned)
+    .concat(
+      groups.filter(function (g) {
+        return !isPinned(g);
+      })
+    )
     .slice(0, limit)
     .map(function (g) {
       var times = g.departures.map(function (d) {
         var flags = 0;
         if (d.cancelled) flags |= FLAG.CANCELLED;
         if (d.delayMinutes > 0) flags |= FLAG.DELAYED;
+        if (hasReminder(d)) flags |= FLAG.REMINDER;
         flags |= (OCC_CODES[d.occupancy] || 0) << OCC.SHIFT;
         // epoch seconds so the watch owns the countdown (and it fits an
         // int32); the countdown is already realtime, so the delay only
@@ -152,8 +177,10 @@ function stopsMessage(stops, limit) {
 }
 
 // `ref` is the watch's own request reference, sent back so it can tell a late
-// answer for an earlier departure from the one it is waiting for.
-function tripMessage(stops, limit, ref) {
+// answer for an earlier departure from the one it is waiting for. `lead` is how
+// many minutes ahead a reminder is set, 0 for none, and `lastLead` the one last
+// used at this stop.
+function tripMessage(stops, limit, ref, lead, lastLead) {
   // the whole run, start to terminus — the watch colors the string up to
   // the vehicle. If it doesn't fit, drop the oldest history first, but
   // never the requested stop ("Current").
@@ -183,6 +210,8 @@ function tripMessage(stops, limit, ref) {
   return {
     MSG_TYPE: MSG.TRIP,
     TRIP_REF: ref,
+    REMINDER: lead,
+    LAST_LEAD: lastLead,
     TOTAL: rows.length,
     ROWS: rows.join(RS),
   };
@@ -244,6 +273,13 @@ function errorMessage(err, ref) {
   return msg;
 }
 
+// Confirms the lead that was asked for, or says why it couldn't be set.
+function reminderMessage(ref, lead, err) {
+  var msg = { MSG_TYPE: MSG.REMINDER, TRIP_REF: ref, REMINDER: lead };
+  if (err) msg.ERROR = err.code;
+  return msg;
+}
+
 module.exports = {
   boardMessage: boardMessage,
   CMD: CMD,
@@ -260,6 +296,7 @@ module.exports = {
   markBoarding: markBoarding,
   motCode: motCode,
   POS: POS,
+  reminderMessage: reminderMessage,
   RS: RS,
   stopsMessage: stopsMessage,
   TS: TS,
