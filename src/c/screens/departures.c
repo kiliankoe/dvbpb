@@ -123,10 +123,12 @@ void departures_set_board(const Board *board) {
   d.error = NULL;
   d.generation++;
 
-  int idx = 0;
+  // an item that left the board leaves the view where it was
+  int count = design()->rows();
+  int idx = anchor < count ? anchor : count - 1;
+  if (idx < 0) idx = 0;
   if (prev_key[0]) {
     char key[ITEM_KEY_CAP];
-    int count = design()->rows();
     for (int i = 0; i < count; i++) {
       design()->item_key(i, key, sizeof(key));
       if (strcmp(key, prev_key) == 0) {
