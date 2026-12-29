@@ -1,4 +1,5 @@
 #pragma once
+#include "tips.h"
 
 // UI chrome in the watch's language (the setting from the phone app);
 // anything but German falls back to English. Stop names, directions and line
@@ -17,6 +18,7 @@ typedef struct {
   const char *no_reminder;
   const char *too_late;
   const char *cancelled;
+  const char *tips[TIP_COUNT];  // two lines each
 } Strings;
 
 extern const Strings *S;

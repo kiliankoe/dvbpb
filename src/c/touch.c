@@ -5,6 +5,7 @@
 #include <pebble.h>
 #include "chrome.h"
 #include "dvb.h"
+#include "tips.h"
 
 // Touch mirrors the buttons rather than replacing them: a drag scrolls the
 // list, a tap picks what it lands on or, with nothing to pick, acts as Select,
@@ -72,9 +73,17 @@ static void track(int delta) {
   s_moved_at = now;
 }
 
+// Whether the finger landed on the tip, where it must not pick what is hidden.
+static bool dismiss_tip(void) {
+  bool on_tip = tips_cover(s_down_x, s_down_y);
+  tips_dismiss();
+  return on_tip;
+}
+
 static void hold_fired(void *ctx) {
   s_hold = NULL;
   s_claimed = true;
+  if (dismiss_tip()) return;
   Screen *t = app_top_screen();
   // where the finger landed, not where it has drifted to: a hold that wandered
   // within SLOP must still resolve to the row the user put their finger on
@@ -169,12 +178,13 @@ static void touch_end(void) {
     t->release_scroll(t, rested ? 0 : s_velocity);
   }
   if (s_claimed) return;
+  bool on_tip = dismiss_tip();
   if (s_axis == AXIS_SWIPE) {
     int dx = s_last_x - s_down_x;
     int dy = abs(s_last_y - s_down_y);
     // left to right only, and unambiguously sideways
     if (dx >= s_swipe_min_dx && dx > 2 * dy) app_back();
-  } else if (s_axis == AXIS_NONE) {
+  } else if (s_axis == AXIS_NONE && !on_tip) {
     // a scroll has already done its work on the way
     if (t && t->on_tap) t->on_tap(t, s_last_y);
   }

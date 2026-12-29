@@ -4,6 +4,7 @@
 #include "../palette.h"
 #include "../scroll.h"
 #include "../strings.h"
+#include "../tips.h"
 
 // Perlschnur of the selected trip: the stop sequence as a timeline, colored
 // in the line's Mot color up to where the vehicle currently is (the last stop
@@ -204,13 +205,17 @@ static void step_picker(int dir) {
   }
 }
 
+static bool is_cancelled(void) {
+  const TripStop *stop = boarding_stop();
+  return t.ref.row.times[t.ref.slot].cancelled || (stop && stop->cancelled);
+}
+
 // Opens on the lead that is set or was last used here, or the longest one
 // still possible below it.
 static void open_picker(void) {
   // the reminder's state arrives with the trip
   if (!t.loaded) return;
-  const TripStop *stop = boarding_stop();
-  if (t.ref.row.times[t.ref.slot].cancelled || (stop && stop->cancelled)) {
+  if (is_cancelled()) {
     show_pill(S->cancelled);
     return;
   }
@@ -224,6 +229,7 @@ static void open_picker(void) {
     if (LEADS[i] <= wanted && in_time(LEADS[i])) t.picking = i;
   }
   t.waiting = false;
+  tips_learned(TIP_REMINDER);
   hide_pill();
   app_mark_dirty();
 }
@@ -264,6 +270,7 @@ static int next_slot(void) {
 static void select_next(void) {
   int slot = next_slot();
   if (slot != t.ref.slot) {
+    tips_learned(TIP_NEXT);
     Selection next = t.ref;
     next.slot = slot;
     t.on_select(&next);
@@ -352,6 +359,16 @@ static void tick(Screen *scr) {
   // the vehicle advances with the clock, not just with a refresh
   if (t.loaded) keep_centered();
   app_mark_dirty();
+}
+
+// Only what would work, and not over a notice or the picker.
+static int tips(Screen *scr) {
+  if (!t.loaded || t.pill || t.picking >= 0) return 0;
+  int offered = 0;
+  if (next_slot() != t.ref.slot) offered |= TIP_BIT(TIP_NEXT);
+  if (t.lead == 0 && in_time(LEADS[1]) && !is_cancelled())
+    offered |= TIP_BIT(TIP_REMINDER);
+  return offered;
 }
 
 #ifdef PBL_TOUCH
@@ -547,6 +564,7 @@ Screen *trip_screen(void) {
   t.base.on_back = on_back;
   t.base.tick = tick;
   t.base.set_error = set_error;
+  t.base.tips = tips;
 #ifdef PBL_TOUCH
   t.base.scroll_step = scroll_step;
   t.base.drag_by = drag_by;

@@ -16,6 +16,13 @@ static const Strings DE = {
     .no_reminder = "Keine Erinnerung",
     .too_late = "Zu spät",
     .cancelled = "Fällt aus",
+    .tips =
+        {
+            [TIP_FAVORITE] = "Select halten\nfür Favorit",
+            [TIP_VIEW] = "Select halten für\nandere Ansicht",
+            [TIP_NEXT] = "Select für die\nnächste Abfahrt",
+            [TIP_REMINDER] = "Select halten\nfür Erinnerung",
+        },
 };
 
 static const Strings EN = {
@@ -32,6 +39,13 @@ static const Strings EN = {
     .no_reminder = "No reminder",
     .too_late = "Too late",
     .cancelled = "Cancelled",
+    .tips =
+        {
+            [TIP_FAVORITE] = "Hold Select to\nadd a favorite",
+            [TIP_VIEW] = "Hold Select to\nchange the view",
+            [TIP_NEXT] = "Select shows the\nnext departure",
+            [TIP_REMINDER] = "Hold Select\nfor a reminder",
+        },
 };
 
 static const char *const ERRORS_DE[] = {"Serverfehler", "Keine Verbindung",

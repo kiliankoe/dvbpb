@@ -4,6 +4,7 @@
 #include "../palette.h"
 #include "../scroll.h"
 #include "../strings.h"
+#include "../tips.h"
 
 static struct {
   Screen base;
@@ -110,6 +111,11 @@ static void set_error(Screen *scr, const char *reason) {
   app_mark_dirty();
 }
 
+static void toggle_fav(const Stop *stop) {
+  tips_learned(TIP_FAVORITE);
+  if (s.on_toggle_fav) s.on_toggle_fav(stop);
+}
+
 static void on_button(Screen *scr, ButtonAction which) {
   if (s.count == 0) return;
 #ifdef PBL_TOUCH
@@ -135,7 +141,7 @@ static void on_button(Screen *scr, ButtonAction which) {
     return;
   }
   if (which == BTN_SELECT_LONG) {
-    if (s.on_toggle_fav) s.on_toggle_fav(stop);
+    toggle_fav(stop);
     return;
   }
   int prev = s.cursor;
@@ -183,7 +189,7 @@ static void on_long_press(Screen *scr, int16_t y) {
   s.cursor_hidden = false;
   follow();
   app_mark_dirty();
-  if (s.on_toggle_fav) s.on_toggle_fav(&s.stops[i]);
+  toggle_fav(&s.stops[i]);
 }
 #endif
 
@@ -240,12 +246,19 @@ static void draw(Screen *scr, GContext *ctx) {
 
 static void tick(Screen *scr) {}
 
+static int tips(Screen *scr) {
+  // favorites come first, and holding Select on one removes it
+  bool ready = !s.error && s.count > 0 && !s.stops[0].fav;
+  return ready ? TIP_BIT(TIP_FAVORITE) : 0;
+}
+
 Screen *stops_screen(void) {
   s.base.draw = draw;
   s.base.on_button = on_button;
   s.base.on_back = NULL;
   s.base.tick = tick;
   s.base.set_error = set_error;
+  s.base.tips = tips;
 #ifdef PBL_TOUCH
   s.base.catch_scroll = catch_scroll;
   s.base.scroll_by = scroll_by;

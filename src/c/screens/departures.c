@@ -5,6 +5,7 @@
 #include "../palette.h"
 #include "../scroll.h"
 #include "../strings.h"
+#include "../tips.h"
 
 #define PERSIST_KEY_DESIGN 1
 
@@ -48,6 +49,7 @@ static int load_design(void) {
   char id[16];
   if (persist_exists(PERSIST_KEY_DESIGN) &&
       persist_read_string(PERSIST_KEY_DESIGN, id, sizeof(id)) > 0) {
+    tips_learned(TIP_VIEW);
     for (int i = 0; i < DESIGN_COUNT; i++) {
       if (strcmp(DESIGNS[i]->id, id) == 0) return i;
     }
@@ -209,6 +211,7 @@ static void on_button(Screen *scr, ButtonAction which) {
   }
 
   if (which == BTN_SELECT_LONG) {
+    tips_learned(TIP_VIEW);
     d.picking = d.design_index;
     to_top();
     app_mark_dirty();
@@ -263,6 +266,11 @@ static bool on_back(Screen *scr) {
 }
 
 static void tick(Screen *scr) { app_mark_dirty(); }
+
+static int tips(Screen *scr) {
+  bool ready = d.has_board && d.board.row_count > 0 && d.picking < 0;
+  return ready ? TIP_BIT(TIP_VIEW) : 0;
+}
 
 #ifdef PBL_TOUCH
 // While previewing, a drag cycles the designs the way Up and Down do. And the
@@ -349,6 +357,7 @@ Screen *departures_screen(void) {
   d.base.on_back = on_back;
   d.base.tick = tick;
   d.base.set_error = set_error;
+  d.base.tips = tips;
 #ifdef PBL_TOUCH
   d.base.scroll_step = scroll_step;
   d.base.drag_by = drag_by;

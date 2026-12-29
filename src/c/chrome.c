@@ -211,17 +211,32 @@ void draw_header(GContext *ctx, const char *title, const char *right, GColor bg,
   }
 }
 
-void draw_pill(GContext *ctx, const char *text, bool bell) {
+#define PILL_LINE_H 20
+
+GRect draw_pill(GContext *ctx, const char *text, bool bell) {
+  char first[48];
+  strncpy(first, text, sizeof(first) - 1);
+  first[sizeof(first) - 1] = '\0';
+  char *second = strchr(first, '\n');
+  if (second) *second++ = '\0';
+
   int bell_w = bell ? BELL_W + 6 : 0;
-  int w = bell_w + text_width(text, paint.bold);
+  int first_w = bell_w + text_width(first, paint.bold);
+  int second_w = text_width(second, paint.bold);
+  int w = first_w > second_w ? first_w : second_w;
+  int16_t h = second ? 24 + PILL_LINE_H : 24;
   // clear of the clock in the bottom arc on round screens
-  int16_t y = layout.height - (layout.round ? 48 : 32);
+  int16_t y = layout.height - (layout.round ? 24 : 8) - h;
   int16_t x = (layout.width - w - 20) / 2;
   // outlined, or it would blend into the white boarding band on b/w watches
-  fill(ctx, paint.bg, x - 2, y - 2, w + 24, 28);
-  fill(ctx, paint.fg, x, y, w + 20, 24);
+  fill(ctx, paint.bg, x - 2, y - 2, w + 24, h + 4);
+  fill(ctx, paint.fg, x, y, w + 20, h);
   if (bell) draw_bell(ctx, paint.bg, x + 10, y + 6);
-  draw_text_at(ctx, text, paint.bold, paint.bg, x + 10 + bell_w, y + 2);
+  draw_text_at(ctx, first, paint.bold, paint.bg,
+               (layout.width - first_w) / 2 + bell_w, y + 2);
+  draw_text_at(ctx, second, paint.bold, paint.bg,
+               (layout.width - second_w) / 2, y + 2 + PILL_LINE_H);
+  return GRect(x - 2, y - 2, w + 24, h + 4);
 }
 
 #define OCC_BAR_W 4

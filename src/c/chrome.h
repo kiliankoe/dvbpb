@@ -68,8 +68,9 @@ void fill(GContext *ctx, GColor color, int16_t x, int16_t y, int16_t w,
 void draw_header(GContext *ctx, const char *title, const char *right,
                  GColor bg, GColor fg, bool bell);
 
-// Label floating over the bottom of a screen.
-void draw_pill(GContext *ctx, const char *text, bool bell);
+// Label floating over the bottom of a screen, a newline starts a second line.
+// Returns the area it covers.
+GRect draw_pill(GContext *ctx, const char *text, bool bell);
 
 // Occupancy strip: one bottom-aligned bar per departure of a group, taller
 // the fuller the vehicle, so its shape answers whether waiting pays. Drawn by

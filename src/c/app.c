@@ -7,6 +7,7 @@
 #include "screens/stops.h"
 #include "screens/trip.h"
 #include "strings.h"
+#include "tips.h"
 #include "touch.h"
 #include "transport.h"
 
@@ -60,12 +61,14 @@ static void set_stack(Screen *a, Screen *b) {
   s_depth = 0;
   if (a) s_stack[s_depth++] = a;
   if (b) s_stack[s_depth++] = b;
+  tips_new_visit();
   app_mark_dirty();
 }
 
 static void push(Screen *s) {
   if (s_depth >= MAX_STACK) return;
   s_stack[s_depth++] = s;
+  tips_new_visit();
   app_mark_dirty();
 }
 
@@ -75,6 +78,7 @@ static void pop(void) {
     return;
   }
   s_depth--;
+  tips_new_visit();
   Screen *t = top();
   app_mark_dirty();
   // smart entry seats the stops screen under the board without data; fetch it
@@ -173,6 +177,7 @@ static void select_pressed(ClickRecognizerRef r, void *ctx) {
   // select as well
   if (s_select_down) return;
   s_select_down = true;
+  tips_dismiss();
   // the Select that launched the app can still be down when we start; don't
   // let it grow into a long press
   if (!s_booted) return;
@@ -207,6 +212,7 @@ static void updown_pressed(ClickRecognizerRef r, void *ctx) {
   // a held key can auto-repeat push events (e.g. the emulator keyboard); the
   // repeat timer already carries the hold
   if (s_repeat_key == b) return;
+  tips_dismiss();
   // the other direction losing its hold to this one is fine, a watch has one
   // finger per button anyway
   stop_repeat();
@@ -234,7 +240,10 @@ void app_back(void) {
   pop();
 }
 
-static void back_pressed(ClickRecognizerRef r, void *ctx) { app_back(); }
+static void back_pressed(ClickRecognizerRef r, void *ctx) {
+  tips_dismiss();
+  app_back();
+}
 
 static void click_config(void *ctx) {
   window_raw_click_subscribe(BUTTON_ID_UP, updown_pressed, updown_released,
@@ -276,6 +285,7 @@ static void trip_refresh_timer(void *ctx) {
 static void update_proc(Layer *layer, GContext *ctx) {
   Screen *t = top();
   if (t && t->draw) t->draw(t, ctx);
+  if (t && t->tips) tips_draw(ctx, t->tips(t));
 }
 
 int main(void) {
@@ -289,6 +299,7 @@ int main(void) {
   chrome_init(bounds);
   palette_init();
   strings_init();
+  tips_init();
 
   s_layer = layer_create(bounds);
   layer_set_update_proc(s_layer, update_proc);
@@ -321,6 +332,8 @@ int main(void) {
   app_timer_register(TRIP_REFRESH_MS, trip_refresh_timer, NULL);
 
   app_event_loop();
+  // holding Back leaves the app without a click
+  tips_dismiss();
 
   touch_deinit();
   transport_deinit();

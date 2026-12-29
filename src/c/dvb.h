@@ -121,6 +121,7 @@ typedef struct Screen {
   bool (*on_back)(struct Screen *s);  // true when the screen consumed it
   void (*tick)(struct Screen *s);
   void (*set_error)(struct Screen *s, const char *reason);
+  int (*tips)(struct Screen *s);  // TIP_BITs that apply right now
 #ifdef PBL_TOUCH
   // Finger travel worth one step of the view, and the step itself, for what
   // moves in steps the way Up and Down do.
