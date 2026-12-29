@@ -33,6 +33,10 @@ static struct {
   // A finger scrolls the board itself, so the cursor — a button-input idea —
   // steps aside until a button asks for it back.
   bool cursor_hidden;
+  // Scheduled time of the departure the cursor was on in the first row, kept
+  // as refreshes move both down the board. 0 once it has left or the user moves
+  // the cursor.
+  time_t first;
   void (*on_select)(const Selection *);
 } d;
 
@@ -95,12 +99,17 @@ static void follow(void) {
   set_top_row(s);
 }
 
+static void to_top(void) {
+  d.cursor = 0;
+  d.cursor_hidden = false;
+  d.first = 0;
+  set_top_row(0);
+}
+
 void departures_reset(const char *title) {
   d.has_board = false;
   d.error = NULL;
-  set_top_row(0);
-  d.cursor = 0;
-  d.cursor_hidden = false;
+  to_top();
   if (title) {
     strncpy(d.pending_title, title, BOARD_NAME_CAP - 1);
     d.pending_title[BOARD_NAME_CAP - 1] = '\0';
@@ -109,14 +118,34 @@ void departures_reset(const char *title) {
   }
 }
 
+// scheduled time of the departure under the cursor, 0 without one
+static time_t selected_time(void) {
+  Selection sel;
+  if (!d.has_board) return 0;
+  return design()->selected(&sel) ? sel.row.times[sel.slot].scheduled : 0;
+}
+
+// whether the line under the cursor still has it, be it cancelled
+static bool still_listed(time_t scheduled) {
+  Selection sel;
+  if (!design()->selected(&sel)) return false;
+  for (int i = 0; i < sel.row.time_count; i++) {
+    if (sel.row.times[i].scheduled == scheduled) return true;
+  }
+  return false;
+}
+
 void departures_set_board(const Board *board) {
   // a refresh reorders the board; hold position on the item that anchors the
   // view — the cursor normally, the top visible row while the cursor is
-  // hidden — unless that sat at the top, which should stay the first row
+  // hidden. A view scrolled to the top stays there, and a cursor from the first
+  // row only sticks to its departure until that has left: following the line
+  // to its next one would lose sight of what leaves soonest.
   int anchor = d.cursor_hidden ? departures_scroll() : d.cursor;
   char prev_key[ITEM_KEY_CAP] = "";
-  if (d.has_board && anchor > 0)
+  if (d.has_board && (anchor > 0 || !d.cursor_hidden))
     design()->item_key(anchor, prev_key, sizeof(prev_key));
+  if (!d.cursor_hidden && anchor == 0 && !d.first) d.first = selected_time();
 
   d.board = *board;
   d.has_board = true;
@@ -127,12 +156,14 @@ void departures_set_board(const Board *board) {
   int count = design()->rows();
   int idx = anchor < count ? anchor : count - 1;
   if (idx < 0) idx = 0;
+  bool found = false;
   if (prev_key[0]) {
     char key[ITEM_KEY_CAP];
     for (int i = 0; i < count; i++) {
       design()->item_key(i, key, sizeof(key));
       if (strcmp(key, prev_key) == 0) {
         idx = i;
+        found = true;
         break;
       }
     }
@@ -141,7 +172,9 @@ void departures_set_board(const Board *board) {
     scroll_shift(&d.scroll, (idx - anchor) * design()->step, max_scroll());
   } else {
     d.cursor = idx;
-    if (idx == 0) {
+    if (d.first && !(found && still_listed(d.first))) {
+      to_top();
+    } else if (idx == 0) {
       set_top_row(0);
     } else {
       follow();
@@ -170,18 +203,14 @@ static void on_button(Screen *scr, ButtonAction which) {
       return;
     }
     // cursor semantics differ per design (groups vs single departures)
-    d.cursor = 0;
-    set_top_row(0);
-    d.cursor_hidden = false;
+    to_top();
     app_mark_dirty();
     return;
   }
 
   if (which == BTN_SELECT_LONG) {
     d.picking = d.design_index;
-    d.cursor = 0;
-    set_top_row(0);
-    d.cursor_hidden = false;
+    to_top();
     app_mark_dirty();
     return;
   }
@@ -201,6 +230,7 @@ static void on_button(Screen *scr, ButtonAction which) {
     d.cursor = departures_scroll() + rows / 2;
     if (d.cursor > count - 1) d.cursor = count - 1;
     d.cursor_hidden = false;
+    d.first = 0;
     app_mark_dirty();
     return;
   }
@@ -218,6 +248,7 @@ static void on_button(Screen *scr, ButtonAction which) {
   else if (which == BTN_UP && d.cursor > 0) d.cursor--;
   // a hold parked against either end has nothing to redraw
   if (d.cursor == prev) return;
+  d.first = 0;
   follow();
   app_mark_dirty();
 }
@@ -226,8 +257,7 @@ static void on_button(Screen *scr, ButtonAction which) {
 static bool on_back(Screen *scr) {
   if (d.picking < 0) return false;
   d.picking = -1;
-  d.cursor = 0;
-  set_top_row(0);
+  to_top();
   app_mark_dirty();
   return true;
 }
@@ -276,6 +306,7 @@ static void on_tap(Screen *scr, int16_t y) {
   }
   int i = design()->hit_row(y);
   if (i < 0) return;
+  if (d.cursor_hidden || i != d.cursor) d.first = 0;
   d.cursor = i;
   d.cursor_hidden = false;
   follow();
